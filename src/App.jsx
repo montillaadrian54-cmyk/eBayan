@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from './supabase'
 import { MODULES } from './modules'
 import { Seal } from './components/Common'
@@ -32,24 +32,41 @@ const normalizeRow = (name, row) => {
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [page, setPage] = useState('dashboard')
-  const [transitionPage, setTransitionPage] = useState(null)
-  const navigationTimer = useRef(null)
+  const [indicatorStyle, setIndicatorStyle] = useState({ opacity: 0 })
+  const navItemsRef = useRef(null)
 
   const [data, setData] = useState(empty)
   const [users, setUsers] = useState([])
   const [loaded, setLoaded] = useState(false)
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const buttons = navItemsRef.current?.querySelectorAll('[data-nav-page]')
+      const activeButton = Array.from(buttons ?? []).find(
+        button => button.dataset.navPage === page
+      )
+
+      if (!activeButton) return
+
+      setIndicatorStyle({
+        width: `${activeButton.offsetWidth}px`,
+        height: `${activeButton.offsetHeight}px`,
+        transform: `translate(${activeButton.offsetLeft}px, ${activeButton.offsetTop}px)`,
+        opacity: 1,
+      })
+    }
+
+    updateIndicator()
+    window.addEventListener('resize', updateIndicator)
+
+    return () => window.removeEventListener('resize', updateIndicator)
+  }, [page, users])
 
   // Authentication
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (navigationTimer.current) clearTimeout(navigationTimer.current)
-    }
   }, [])
 
   // Load database records
@@ -195,12 +212,17 @@ export default function App() {
         status: fieldPayload.status,
       }
     }
+
     if (!f.id) {
       payload.id = crypto.randomUUID()
       payload.created_by = session.user.id
       payload.created_by_name = me?.display_name || ''
     }
-    const { error } = f.id ? await supabase.from(name).update(payload).eq('id', f.id) : await supabase.from(name).insert(payload)
+
+    const { error } = f.id
+      ? await supabase.from(name).update(payload).eq('id', f.id)
+      : await supabase.from(name).insert(payload)
+
     if (error) return error.code === '23505' ? 'A record with this code already exists.' : error.message
     load()
   }
@@ -244,52 +266,20 @@ export default function App() {
 
   const me = users.find(u => u.id === session.user.id)
   if (loaded && me?.status !== 'active') return (
-    <div className="grid min-h-screen place-items-center bg-teal-50 p-4"><div className="max-w-sm rounded-2xl bg-white p-8 text-center shadow">
-      <div className="flex justify-center">
-        <img src="/eBayan.svg" alt="eBayan Logo" className="h-16 w-16 object-contain" />
+    <div className="grid min-h-screen place-items-center bg-teal-50 p-4">
+      <div className="max-w-sm rounded-2xl bg-white p-8 text-center shadow">
+        <div className="flex justify-center">
+          <img src="/eBayan.svg" alt="eBayan Logo" className="h-16 w-16 object-contain" />
+        </div>
+        <h1 className="mt-3 text-xl font-bold text-teal-900">Access pending</h1>
+        <p className="mt-2 text-sm text-slate-600">Your account is not yet active. Ask a Barangay Official to activate it under Access Control.</p>
+        <button className="mt-4 text-sm text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button>
       </div>
-      <h1 className="mt-3 text-xl font-bold text-teal-900">Access pending</h1>
-      <p className="mt-2 text-sm text-slate-600">Your account is not yet active. Ask a Barangay Official to activate it under Access Control.</p>
-      <button className="mt-4 text-sm text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button>
-    </div></div>
+    </div>
   )
 
   const isOfficial = me?.role === 'official'
   const nav = [['dashboard', 'Overview'], ['search', 'Global Search'], ...Object.entries(MODULES).map(([k, m]) => [k, m.label]), ['reports', 'Reports'], ...(isOfficial ? [['access', 'Access Control']] : [])]
-
-  const navigate = (target) => {
-    if (navigationTimer.current) {
-      clearTimeout(navigationTimer.current)
-      navigationTimer.current = null
-    }
-
-    if (page !== 'dashboard' || target !== 'reports') {
-      setTransitionPage(null)
-      setPage(target)
-      return
-    }
-
-    const reportIndex = nav.findIndex(([key]) => key === 'reports')
-    const sequence = nav.slice(1, reportIndex).map(([key]) => key)
-    let index = 0
-
-    const advance = () => {
-      if (index >= sequence.length) {
-        setTransitionPage(null)
-        setPage(target)
-        navigationTimer.current = null
-        return
-      }
-
-      setTransitionPage(sequence[index])
-      index += 1
-      navigationTimer.current = setTimeout(advance, 140)
-    }
-
-    advance()
-  }
-
-  const highlightedPage = transitionPage || page
   const title = nav.find(x => x[0] === page)[1]
 
   return (
@@ -311,21 +301,33 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0 lg:pb-0">
-          {nav.map(([k, l]) => (
-            <button
-              key={k}
-              onClick={() => navigate(k)}
-              className={
-                'shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 lg:block lg:w-full ' +
-                (highlightedPage === k
-                  ? 'bg-amber-500 font-semibold text-teal-950'
-                  : 'hover:bg-teal-800')
-              }
-            >
-              {l}
-            </button>
-          ))}
+        <nav className="-mx-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0">
+          <div
+            ref={navItemsRef}
+            className="relative flex min-w-max gap-1 lg:block lg:min-w-0 lg:space-y-1"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-500 ease-in-out motion-reduce:transition-none"
+              style={indicatorStyle}
+            />
+
+            {nav.map(([k, l]) => (
+              <button
+                key={k}
+                data-nav-page={k}
+                onClick={() => setPage(k)}
+                className={
+                  'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-500 motion-reduce:transition-none lg:block lg:w-full ' +
+                  (page === k
+                    ? 'font-semibold text-teal-950'
+                    : 'text-teal-50 hover:bg-teal-800')
+                }
+              >
+                {l}
+              </button>
+            ))}
+          </div>
         </nav>
       </aside>
 
@@ -333,7 +335,10 @@ export default function App() {
         {/* Header */}
         <header className="flex flex-wrap items-center gap-2 border-b bg-white px-3 py-3 sm:px-4 md:gap-3 md:px-6">
           <h2 className="mr-auto text-lg font-semibold text-teal-900">{title}</h2>
-          <span className="flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs text-teal-800"><span className="h-2 w-2 rounded-full bg-teal-500" />Cloud Synced · {users.filter(u => u.status === 'active').length} users</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs text-teal-800">
+            <span className="h-2 w-2 rounded-full bg-teal-500" />
+            Cloud Synced · {users.filter(u => u.status === 'active').length} users
+          </span>
           <span className="text-sm text-slate-600">{me?.display_name}</span>
           <button className="text-xs text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button>
         </header>
