@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useLayoutEffect,
@@ -90,8 +91,9 @@ export default function App() {
   const [highlightPage, setHighlightPage] =
     useState('dashboard')
 
-  const [movingOverPage, setMovingOverPage] =
-    useState(null)
+  // Keep passed-over menu items black until animation ends
+  const [movingOverPages, setMovingOverPages] =
+    useState([])
 
   const [indicatorStyle, setIndicatorStyle] =
     useState({ opacity: 0 })
@@ -457,7 +459,7 @@ export default function App() {
     ...(isOfficial ? [['access', 'Access Control']] : []),
   ]
 
-  // Seamless navigation with live indicator overlap detection
+  // Seamless navigation with persistent text highlighting
   const navigate = (target) => {
     const targetButton = Array.from(
       navItemsRef.current?.querySelectorAll(
@@ -507,9 +509,14 @@ export default function App() {
       const nextPage =
         overlappingButton?.dataset.navPage ?? null
 
-      setMovingOverPage((current) =>
-        current === nextPage ? current : nextPage
-      )
+      // Keep every passed-over item black until landing
+      if (nextPage) {
+        setMovingOverPages((current) =>
+          current.includes(nextPage)
+            ? current
+            : [...current, nextPage]
+        )
+      }
 
       animationFrameRef.current =
         requestAnimationFrame(detectOverlap)
@@ -534,7 +541,7 @@ export default function App() {
     if (!destination) return
 
     setHighlightPage(destination)
-    setMovingOverPage(null)
+    setMovingOverPages([])
     setPage(destination)
 
     destinationRef.current = null
@@ -574,13 +581,13 @@ export default function App() {
               ref={indicatorRef}
               aria-hidden="true"
               onTransitionEnd={handleIndicatorTransitionEnd}
-              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[710ms] linear-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[710ms] ease-in-out motion-reduce:transition-none"
               style={indicatorStyle}
             />
 
             {nav.map(([k, l]) => {
               const isSelected = highlightPage === k
-              const isUnderIndicator = movingOverPage === k
+              const isUnderIndicator = movingOverPages.includes(k)
 
               return (
                 <button
