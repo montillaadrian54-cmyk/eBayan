@@ -32,7 +32,10 @@ const normalizeRow = (name, row) => {
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [page, setPage] = useState('dashboard')
+  const [indicatorPage, setIndicatorPage] = useState('dashboard')
+  const [highlightPage, setHighlightPage] = useState('dashboard')
   const [indicatorStyle, setIndicatorStyle] = useState({ opacity: 0 })
+  const navigationTimer = useRef(null)
   const navItemsRef = useRef(null)
 
   const [data, setData] = useState(empty)
@@ -43,7 +46,7 @@ export default function App() {
     const updateIndicator = () => {
       const buttons = navItemsRef.current?.querySelectorAll('[data-nav-page]')
       const activeButton = Array.from(buttons ?? []).find(
-        button => button.dataset.navPage === page
+        button => button.dataset.navPage === indicatorPage
       )
 
       if (!activeButton) return
@@ -60,7 +63,13 @@ export default function App() {
     window.addEventListener('resize', updateIndicator)
 
     return () => window.removeEventListener('resize', updateIndicator)
-  }, [page, users])
+  }, [indicatorPage, users])
+
+  useEffect(() => {
+    return () => {
+      if (navigationTimer.current) clearTimeout(navigationTimer.current)
+    }
+  }, [])
 
   // Authentication
   useEffect(() => {
@@ -280,6 +289,59 @@ export default function App() {
 
   const isOfficial = me?.role === 'official'
   const nav = [['dashboard', 'Overview'], ['search', 'Global Search'], ...Object.entries(MODULES).map(([k, m]) => [k, m.label]), ['reports', 'Reports'], ...(isOfficial ? [['access', 'Access Control']] : [])]
+
+  const navigate = (target) => {
+    if (navigationTimer.current) {
+      clearTimeout(navigationTimer.current)
+      navigationTimer.current = null
+    }
+
+    const startIndex = nav.findIndex(([key]) => key === highlightPage)
+    const targetIndex = nav.findIndex(([key]) => key === target)
+
+    if (startIndex < 0 || targetIndex < 0) return
+
+    const direction = targetIndex >= startIndex ? 1 : -1
+    const path = []
+
+    for (
+      let index = startIndex + direction;
+      direction > 0 ? index <= targetIndex : index >= targetIndex;
+      index += direction
+    ) {
+      path.push(nav[index][0])
+    }
+
+    if (path.length === 0) {
+      setIndicatorPage(target)
+      setHighlightPage(target)
+      setPage(target)
+      return
+    }
+
+    let step = 0
+
+    const moveToNextSection = () => {
+      const nextPage = path[step]
+      setIndicatorPage(nextPage)
+
+      navigationTimer.current = setTimeout(() => {
+        setHighlightPage(nextPage)
+        step += 1
+
+        if (step === path.length) {
+          setPage(target)
+          navigationTimer.current = null
+          return
+        }
+
+        navigationTimer.current = setTimeout(moveToNextSection, 40)
+      }, 220)
+    }
+
+    moveToNextSection()
+  }
+
   const title = nav.find(x => x[0] === page)[1]
 
   return (
@@ -308,7 +370,7 @@ export default function App() {
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-500 ease-in-out motion-reduce:transition-none"
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-200 ease-in-out motion-reduce:transition-none"
               style={indicatorStyle}
             />
 
@@ -316,11 +378,11 @@ export default function App() {
               <button
                 key={k}
                 data-nav-page={k}
-                onClick={() => setPage(k)}
+                onClick={() => navigate(k)}
                 className={
-                  'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-500 motion-reduce:transition-none lg:block lg:w-full ' +
-                  (page === k
-                    ? 'font-semibold text-teal-950'
+                  'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-200 motion-reduce:transition-none lg:block lg:w-full ' +
+                  (highlightPage === k
+                    ? 'font-semibold text-black'
                     : 'text-teal-50 hover:bg-teal-800')
                 }
               >
