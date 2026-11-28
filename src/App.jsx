@@ -90,11 +90,16 @@ export default function App() {
   const [highlightPage, setHighlightPage] =
     useState('dashboard')
 
+  const [movingOverPage, setMovingOverPage] =
+    useState(null)
+
   const [indicatorStyle, setIndicatorStyle] =
     useState({ opacity: 0 })
 
-  const navigationTimer = useRef(null)
   const navItemsRef = useRef(null)
+  const indicatorRef = useRef(null)
+  const animationFrameRef = useRef(null)
+  const destinationRef = useRef(null)
 
   const [data, setData] = useState(empty)
   const [users, setUsers] = useState([])
@@ -130,13 +135,13 @@ export default function App() {
     return () => {
       window.removeEventListener('resize', updateIndicator)
     }
-  }, [indicatorPage, users])
+  }, [indicatorPage])
 
-  // Clear navigation timer when component unmounts
+  // Stop animation frame when component unmounts
   useEffect(() => {
     return () => {
-      if (navigationTimer.current) {
-        clearTimeout(navigationTimer.current)
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
       }
     }
   }, [])
@@ -452,69 +457,87 @@ export default function App() {
     ...(isOfficial ? [['access', 'Access Control']] : []),
   ]
 
-  // Smooth navigation animation
+  // Seamless navigation with live indicator overlap detection
   const navigate = (target) => {
-    if (navigationTimer.current) {
-      clearTimeout(navigationTimer.current)
-      navigationTimer.current = null
+    const targetButton = Array.from(
+      navItemsRef.current?.querySelectorAll(
+        '[data-nav-page]'
+      ) ?? []
+    ).find((button) => button.dataset.navPage === target)
+
+    if (!targetButton) return
+
+    // Cancel any currently running overlap detection
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = null
     }
 
-    const startIndex = nav.findIndex(
-      ([key]) => key === highlightPage
-    )
+    destinationRef.current = target
 
-    const targetIndex = nav.findIndex(
-      ([key]) => key === target
-    )
+    // Update the indicator destination immediately.
+    // CSS handles the continuous slide without intermediate stops.
+    setIndicatorPage(target)
 
-    if (startIndex < 0 || targetIndex < 0) return
+    // Detect which menu button the indicator is physically overlapping.
+    const detectOverlap = () => {
+      const indicator = indicatorRef.current
 
-    const direction = targetIndex >= startIndex ? 1 : -1
-    const path = []
+      if (!indicator) return
 
-    for (
-      let index = startIndex + direction;
-      direction > 0 ? index <= targetIndex : index >= targetIndex;
-      index += direction
-    ) {
-      path.push(nav[index][0])
-    }
+      const indicatorRect = indicator.getBoundingClientRect()
 
-    if (path.length === 0) {
-      setIndicatorPage(target)
-      setHighlightPage(target)
-      setPage(target)
-      return
-    }
+      const buttons = Array.from(
+        navItemsRef.current?.querySelectorAll(
+          '[data-nav-page]'
+        ) ?? []
+      )
 
-    let step = 0
+      const overlappingButton = buttons.find((button) => {
+        const rect = button.getBoundingClientRect()
 
-    const moveToNextSection = () => {
-      const nextPage = path[step]
-
-      // Move the yellow indicator
-      setIndicatorPage(nextPage)
-
-      // Change text to black only after indicator arrives
-      navigationTimer.current = setTimeout(() => {
-        setHighlightPage(nextPage)
-
-        step += 1
-
-        if (step === path.length) {
-          setPage(target)
-          navigationTimer.current = null
-          return
-        }
-
-        navigationTimer.current = setTimeout(
-          moveToNextSection,
-          60
+        return (
+          indicatorRect.left < rect.right &&
+          indicatorRect.right > rect.left &&
+          indicatorRect.top < rect.bottom &&
+          indicatorRect.bottom > rect.top
         )
-      }, 360)
+      })
+
+      const nextPage =
+        overlappingButton?.dataset.navPage ?? null
+
+      setMovingOverPage((current) =>
+        current === nextPage ? current : nextPage
+      )
+
+      animationFrameRef.current =
+        requestAnimationFrame(detectOverlap)
     }
 
-    moveToNextSection()
+    // Start tracking immediately during the transition
+    animationFrameRef.current =
+      requestAnimationFrame(detectOverlap)
+  }
+
+  // Finish navigation exactly when the indicator finishes sliding
+  const handleIndicatorTransitionEnd = (event) => {
+    if (event.propertyName !== 'transform') return
+
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = null
+    }
+
+    const destination = destinationRef.current
+
+    if (!destination) return
+
+    setHighlightPage(destination)
+    setMovingOverPage(null)
+    setPage(destination)
+
+    destinationRef.current = null
   }
 
   const title = nav.find((x) => x[0] === page)[1]
@@ -548,26 +571,33 @@ export default function App() {
           >
             {/* Animated yellow indicator */}
             <span
+              ref={indicatorRef}
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              onTransitionEnd={handleIndicatorTransitionEnd}
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               style={indicatorStyle}
             />
 
-            {nav.map(([k, l]) => (
-              <button
-                key={k}
-                data-nav-page={k}
-                onClick={() => navigate(k)}
-                className={
-                  'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 motion-reduce:transition-none lg:block lg:w-full ' +
-                  (highlightPage === k
-                    ? 'font-semibold text-black'
-                    : 'text-teal-50 hover:bg-teal-800')
-                }
-              >
-                {l}
-              </button>
-            ))}
+            {nav.map(([k, l]) => {
+              const isSelected = highlightPage === k
+              const isUnderIndicator = movingOverPage === k
+
+              return (
+                <button
+                  key={k}
+                  data-nav-page={k}
+                  onClick={() => navigate(k)}
+                  className={
+                    'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-75 motion-reduce:transition-none lg:block lg:w-full ' +
+                    (isSelected || isUnderIndicator
+                      ? 'font-semibold text-black'
+                      : 'text-teal-50 hover:bg-teal-800')
+                  }
+                >
+                  {l}
+                </button>
+              )
+            })}
           </div>
         </nav>
       </aside>
