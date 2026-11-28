@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useLayoutEffect,
@@ -91,9 +90,8 @@ export default function App() {
   const [highlightPage, setHighlightPage] =
     useState('dashboard')
 
-  // Keep passed-over menu items black until animation ends
-  const [movingOverPages, setMovingOverPages] =
-    useState([])
+  // Stores every navigation item passed by the indicator
+  const [passedPages, setPassedPages] = useState([])
 
   const [indicatorStyle, setIndicatorStyle] =
     useState({ opacity: 0 })
@@ -459,7 +457,7 @@ export default function App() {
     ...(isOfficial ? [['access', 'Access Control']] : []),
   ]
 
-  // Seamless navigation with persistent text highlighting
+  // Seamless navigation with persistent passed-text highlighting
   const navigate = (target) => {
     const targetButton = Array.from(
       navItemsRef.current?.querySelectorAll(
@@ -477,15 +475,18 @@ export default function App() {
 
     destinationRef.current = target
 
-    // Update the indicator destination immediately.
-    // CSS handles the continuous slide without intermediate stops.
+    // Clear passed labels for the new navigation animation
+    setPassedPages([])
+
+    // Set indicator destination immediately.
+    // CSS handles the uninterrupted sliding animation.
     setIndicatorPage(target)
 
-    // Detect which menu button the indicator is physically overlapping.
+    // Detect every navigation item the indicator passes over.
     const detectOverlap = () => {
       const indicator = indicatorRef.current
 
-      if (!indicator) return
+      if (!indicator || !destinationRef.current) return
 
       const indicatorRect = indicator.getBoundingClientRect()
 
@@ -509,9 +510,11 @@ export default function App() {
       const nextPage =
         overlappingButton?.dataset.navPage ?? null
 
-      // Keep every passed-over item black until landing
+      // IMPORTANT:
+      // Passed labels are accumulated and never removed
+      // during the animation, even after the indicator leaves.
       if (nextPage) {
-        setMovingOverPages((current) =>
+        setPassedPages((current) =>
           current.includes(nextPage)
             ? current
             : [...current, nextPage]
@@ -522,12 +525,11 @@ export default function App() {
         requestAnimationFrame(detectOverlap)
     }
 
-    // Start tracking immediately during the transition
     animationFrameRef.current =
       requestAnimationFrame(detectOverlap)
   }
 
-  // Finish navigation exactly when the indicator finishes sliding
+  // Finish navigation when the indicator reaches its destination
   const handleIndicatorTransitionEnd = (event) => {
     if (event.propertyName !== 'transform') return
 
@@ -540,8 +542,12 @@ export default function App() {
 
     if (!destination) return
 
+    // Keep the destination permanently highlighted
     setHighlightPage(destination)
-    setMovingOverPages([])
+
+    // Clear temporary passed labels only after landing
+    setPassedPages([])
+
     setPage(destination)
 
     destinationRef.current = null
@@ -581,13 +587,13 @@ export default function App() {
               ref={indicatorRef}
               aria-hidden="true"
               onTransitionEnd={handleIndicatorTransitionEnd}
-              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[710ms] ease-in-out motion-reduce:transition-none"
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[710ms] ease-linear motion-reduce:transition-none"
               style={indicatorStyle}
             />
 
             {nav.map(([k, l]) => {
               const isSelected = highlightPage === k
-              const isUnderIndicator = movingOverPages.includes(k)
+              const wasPassed = passedPages.includes(k)
 
               return (
                 <button
@@ -596,7 +602,7 @@ export default function App() {
                   onClick={() => navigate(k)}
                   className={
                     'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-75 motion-reduce:transition-none lg:block lg:w-full ' +
-                    (isSelected || isUnderIndicator
+                    (isSelected || wasPassed
                       ? 'font-semibold text-black'
                       : 'text-teal-50 hover:bg-teal-800')
                   }
