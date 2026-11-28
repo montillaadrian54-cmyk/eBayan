@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from './supabase'
 import { MODULES } from './modules'
 import { Seal } from './components/Common'
@@ -32,6 +32,8 @@ const normalizeRow = (name, row) => {
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [page, setPage] = useState('dashboard')
+  const [transitionPage, setTransitionPage] = useState(null)
+  const navigationTimer = useRef(null)
 
   const [data, setData] = useState(empty)
   const [users, setUsers] = useState([])
@@ -42,6 +44,12 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (navigationTimer.current) clearTimeout(navigationTimer.current)
+    }
   }, [])
 
   // Load database records
@@ -196,6 +204,7 @@ export default function App() {
     if (error) return error.code === '23505' ? 'A record with this code already exists.' : error.message
     load()
   }
+
   const toggleArchive = async (name, r) => {
     const { error } = await supabase
       .from(name)
@@ -212,6 +221,7 @@ export default function App() {
 
     await load()
   }
+
   const updateUser = async (id, p) => {
     const { error } = await supabase
       .from('profiles')
@@ -222,6 +232,7 @@ export default function App() {
 
     await load()
   }
+
   const login = () => supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: window.location.origin }
@@ -230,18 +241,57 @@ export default function App() {
   // Loading state
   if (session === undefined) return null
   if (!session) return <Login onLogin={login} />
+
   const me = users.find(u => u.id === session.user.id)
   if (loaded && me?.status !== 'active') return (
     <div className="grid min-h-screen place-items-center bg-teal-50 p-4"><div className="max-w-sm rounded-2xl bg-white p-8 text-center shadow">
       <div className="flex justify-center">
-  <img src="/eBayan.svg" alt="eBayan Logo" className="h-16 w-16 object-contain" />
-</div><h1 className="mt-3 text-xl font-bold text-teal-900">Access pending</h1>
+        <img src="/eBayan.svg" alt="eBayan Logo" className="h-16 w-16 object-contain" />
+      </div>
+      <h1 className="mt-3 text-xl font-bold text-teal-900">Access pending</h1>
       <p className="mt-2 text-sm text-slate-600">Your account is not yet active. Ask a Barangay Official to activate it under Access Control.</p>
-      <button className="mt-4 text-sm text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button></div></div>)
+      <button className="mt-4 text-sm text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button>
+    </div></div>
+  )
 
   const isOfficial = me?.role === 'official'
   const nav = [['dashboard', 'Overview'], ['search', 'Global Search'], ...Object.entries(MODULES).map(([k, m]) => [k, m.label]), ['reports', 'Reports'], ...(isOfficial ? [['access', 'Access Control']] : [])]
+
+  const navigate = (target) => {
+    if (navigationTimer.current) {
+      clearTimeout(navigationTimer.current)
+      navigationTimer.current = null
+    }
+
+    if (page !== 'dashboard' || target !== 'reports') {
+      setTransitionPage(null)
+      setPage(target)
+      return
+    }
+
+    const reportIndex = nav.findIndex(([key]) => key === 'reports')
+    const sequence = nav.slice(1, reportIndex).map(([key]) => key)
+    let index = 0
+
+    const advance = () => {
+      if (index >= sequence.length) {
+        setTransitionPage(null)
+        setPage(target)
+        navigationTimer.current = null
+        return
+      }
+
+      setTransitionPage(sequence[index])
+      index += 1
+      navigationTimer.current = setTimeout(advance, 140)
+    }
+
+    advance()
+  }
+
+  const highlightedPage = transitionPage || page
   const title = nav.find(x => x[0] === page)[1]
+
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Sidebar */}
@@ -265,10 +315,10 @@ export default function App() {
           {nav.map(([k, l]) => (
             <button
               key={k}
-              onClick={() => setPage(k)}
+              onClick={() => navigate(k)}
               className={
-                'shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm lg:block lg:w-full ' +
-                (page === k
+                'shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 lg:block lg:w-full ' +
+                (highlightedPage === k
                   ? 'bg-amber-500 font-semibold text-teal-950'
                   : 'hover:bg-teal-800')
               }
@@ -278,6 +328,7 @@ export default function App() {
           ))}
         </nav>
       </aside>
+
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
         <header className="flex flex-wrap items-center gap-2 border-b bg-white px-3 py-3 sm:px-4 md:gap-3 md:px-6">
@@ -286,6 +337,7 @@ export default function App() {
           <span className="text-sm text-slate-600">{me?.display_name}</span>
           <button className="text-xs text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button>
         </header>
+
         <main className="min-w-0 flex-1 p-3 sm:p-4 md:p-6">
           {page === 'dashboard' ? (
             <Dashboard data={data} />
