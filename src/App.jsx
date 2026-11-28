@@ -574,7 +574,7 @@ export default function App() {
               ref={indicatorRef}
               aria-hidden="true"
               onTransitionEnd={handleIndicatorTransitionEnd}
-              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[710ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-[710ms] linear-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               style={indicatorStyle}
             />
 
