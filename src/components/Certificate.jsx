@@ -1,14 +1,24 @@
 import { Seal } from './Common'
 
+/**
+ * Calculates a person's age in full years as of a specific issue date (or today).
+ *
+ * @param {string} birthDate - ISO date string (YYYY-MM-DD)
+ * @param {string} [issueDate] - Reference date string (YYYY-MM-DD); defaults to current date
+ * @returns {number|string} Computed age in years, or empty string if dates are missing/invalid
+ */
 const getAge = (birthDate, issueDate) => {
   if (!birthDate) return ''
 
+  // Append midnight timestamp to avoid UTC-to-local timezone date shifts
   const birth = new Date(`${birthDate}T00:00:00`)
   const asOf = issueDate ? new Date(`${issueDate}T00:00:00`) : new Date()
 
   if (Number.isNaN(birth.getTime()) || Number.isNaN(asOf.getTime())) return ''
 
   let age = asOf.getFullYear() - birth.getFullYear()
+
+  // Check whether the birthday has already occurred in the reference year
   const birthdayHasPassed =
     asOf.getMonth() > birth.getMonth() ||
     (asOf.getMonth() === birth.getMonth() &&
@@ -19,30 +29,41 @@ const getAge = (birthDate, issueDate) => {
   return age >= 0 ? age : ''
 }
 
+/**
+ * Printable Official Barangay Certificate Component
+ * Dynamically renders five official certificate templates for Barangay Mahay, Butuan City:
+ * 1. Barangay Certification (First Time Jobseekers Assistance Act — R.A. 11261)
+ * 2. Barangay Clearance
+ * 3. Certificate of Indigency
+ * 4. Certificate of Good Moral Character
+ * 5. Certification of Residency (Default fallback)
+ *
+ * @param {Object} props
+ * @param {Object} props.r - Certificate record payload (type, record_date, resident_name, purpose, code, etc.)
+ * @param {Array}  [props.residents=[]] - Master list of residents used to auto-fill age, purok, and full name
+ */
 export function Certificate({ r, residents = [] }) {
+  /**
+   * Breaks a YYYY-MM-DD date string into formatted parts for legal document phrasing
+   * (e.g., "15th day of November, 2026"). Falls back to blank underlines if missing.
+   */
   const parseDateParts = (dateStr) => {
-    if (!dateStr) {
-      return {
-        day: '____',
-        ordinal: 'th',
-        month: '____________',
-        yearShort: '____',
-        yearFull: '20____',
-      }
+    const emptyParts = {
+      day: '____',
+      ordinal: 'th',
+      month: '____________',
+      yearShort: '____',
+      yearFull: '20____',
     }
+
+    if (!dateStr) return emptyParts
 
     const date = new Date(dateStr + 'T00:00:00')
-    if (isNaN(date.getTime())) {
-      return {
-        day: '____',
-        ordinal: 'th',
-        month: '____________',
-        yearShort: '____',
-        yearFull: '20____',
-      }
-    }
+    if (isNaN(date.getTime())) return emptyParts
 
     const d = date.getDate()
+
+    // Determine English ordinal suffix (1st, 2nd, 3rd, 4th... handling 11th/12th/13th exceptions)
     const ordinal =
       d % 10 === 1 && d !== 11
         ? 'st'
@@ -51,18 +72,27 @@ export function Certificate({ r, residents = [] }) {
           : d % 10 === 3 && d !== 13
             ? 'rd'
             : 'th'
+
     const month = date.toLocaleDateString('en-US', { month: 'long' })
     const yearFull = String(date.getFullYear())
-    const yearShort = yearFull.slice(-2)
+    const yearShort = yearFull.slice(-2) // Last 2 digits (e.g., "26" for "2026")
 
     return { day: d, ordinal, month, yearShort, yearFull }
   }
 
+  // Extract formatted issuance date parts
   const { day, ordinal, month, yearShort, yearFull } = parseDateParts(
     r.record_date
   )
+
+  // Normalize document type string for template matching
   const docType = (r.type || 'CERTIFICATE OF INDIGENCY').toUpperCase()
 
+  // ============================================================================
+  // RESIDENT PROFILE LOOKUP
+  // ============================================================================
+  // Match resident by explicit foreign key first; fallback to exact full_name match
+  // (only if unique to avoid collisions with identical names)
   const resident =
     residents.find(
       (item) => String(item.id) === String(r.related_resident_id)
@@ -76,21 +106,20 @@ export function Certificate({ r, residents = [] }) {
       return matches.length === 1 ? matches[0] : null
     })()
 
+  // Resolve display name, computed age, and purok with graceful fallbacks
   const residentName =
     resident?.full_name ||
-    [
-      resident?.first_name,
-      resident?.middle_name,
-      resident?.last_name,
-    ]
+    [resident?.first_name, resident?.middle_name, resident?.last_name]
       .filter(Boolean)
       .join(' ') ||
     r.resident_name
-  const residentAge = resident
-    ? getAge(resident.birth_date, r.record_date)
-    : ''
+
+  const residentAge = resident ? getAge(resident.birth_date, r.record_date) : ''
   const residentPurok = resident?.purok || ''
 
+  // ============================================================================
+  // TEMPLATE FLAGS & HEADING RESOLUTION
+  // ============================================================================
   const isIndigency = docType.includes('INDIGENCY')
   const isClearance = docType.includes('CLEARANCE')
   const isGoodMoral = docType.includes('GOOD MORAL') || docType.includes('MORAL')
@@ -100,6 +129,21 @@ export function Certificate({ r, residents = [] }) {
     docType.includes('FIRST TIME') ||
     docType.includes('11261')
 
+  // Map document flags to exact official header titles
+  const displayTitle = isClearance
+    ? 'BARANGAY CLEARANCE'
+    : isIndigency
+      ? 'CERTIFICATE OF INDIGENCY'
+      : isGoodMoral
+        ? 'CERTIFICATE OF GOOD MORAL CHARACTER'
+        : isFirstTimeJobseeker
+          ? 'BARANGAY CERTIFICATION'
+          : r.type || 'CERTIFICATION OF RESIDENCY'
+
+  /**
+   * Inline underlined placeholder component for fill-in-the-blank document fields.
+   * Renders padded value if present, or non-breaking spaces to preserve blank lines when printed empty.
+   */
   const Blank = ({
     value,
     fallback = '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0',
@@ -115,21 +159,13 @@ export function Certificate({ r, residents = [] }) {
     </span>
   )
 
-  // Display exact title per official template
-  const displayTitle = isClearance
-    ? 'BARANGAY CLEARANCE'
-    : isIndigency
-      ? 'CERTIFICATE OF INDIGENCY'
-      : isGoodMoral
-        ? 'CERTIFICATE OF GOOD MORAL CHARACTER'
-        : isFirstTimeJobseeker
-          ? 'BARANGAY CERTIFICATION'
-          : r.type || 'CERTIFICATION OF RESIDENCY'
-
   return (
+    // Letter-sized (8.5in x 10.5in) print container with print-specific margin overrides
     <div className="print-area mx-auto flex min-h-[10.5in] w-full max-w-[8.5in] flex-col justify-between bg-white px-14 py-10 font-serif text-black print:m-0 print:min-h-[10in] print:max-w-none print:px-10 print:py-6">
       <div>
-        {/* Official Header */}
+        {/* ====================================================================
+            OFFICIAL LETTERHEAD
+            ==================================================================== */}
         <header className="flex flex-col items-center text-center">
           <Seal size={76} />
           <p className="mt-3 text-sm font-medium text-slate-900">
@@ -145,7 +181,9 @@ export function Certificate({ r, residents = [] }) {
           <div className="mt-4 w-full border-b-2 border-black" />
         </header>
 
-        {/* Document Title */}
+        {/* ====================================================================
+            DOCUMENT TITLE & SUBTITLE
+            ==================================================================== */}
         <div className={`${isFirstTimeJobseeker ? 'my-7' : 'my-9'} text-center`}>
           <h2 className="font-sans text-2xl font-black uppercase tracking-wider text-black">
             {displayTitle}
@@ -157,12 +195,14 @@ export function Certificate({ r, residents = [] }) {
           )}
         </div>
 
-        {/* Salutation */}
+        {/* Standard Formal Salutation */}
         <p className="mb-6 text-left text-[15px] font-bold uppercase tracking-wide text-black">
           TO WHOM IT MAY CONCERN:
         </p>
 
-        {/* 1. FIRST TIME JOBSEEKER (R.A. 11261) */}
+        {/* ====================================================================
+            TEMPLATE 1: FIRST TIME JOBSEEKER (R.A. 11261)
+            ==================================================================== */}
         {isFirstTimeJobseeker && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
@@ -186,10 +226,8 @@ export function Certificate({ r, residents = [] }) {
               (years/months), is a qualified{' '}
               <span className="font-bold">FIRST TIME JOBSEEKER</span> availing
               the benefits of{' '}
-              <span className="font-bold">
-                Republic Act No. 11261
-              </span>
-              , otherwise known as the{' '}
+              <span className="font-bold">Republic Act No. 11261</span>,
+              otherwise known as the{' '}
               <span className="italic">
                 First Time Jobseekers Assistance Act of 2019
               </span>
@@ -213,6 +251,7 @@ export function Certificate({ r, residents = [] }) {
               Butuan, Barangay Mahay.
             </p>
 
+            {/* Statutory validity and fee exemption notice */}
             <p className="indent-12 text-[14px] italic text-slate-800">
               This certification is valid only for one (1) year from the date of
               issuance and is issued{' '}
@@ -222,7 +261,9 @@ export function Certificate({ r, residents = [] }) {
           </div>
         )}
 
-        {/* 2. BARANGAY CLEARANCE */}
+        {/* ====================================================================
+            TEMPLATE 2: BARANGAY CLEARANCE
+            ==================================================================== */}
         {isClearance && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
@@ -286,7 +327,9 @@ export function Certificate({ r, residents = [] }) {
           </div>
         )}
 
-        {/* 3. CERTIFICATE OF INDIGENCY */}
+        {/* ====================================================================
+            TEMPLATE 3: CERTIFICATE OF INDIGENCY
+            ==================================================================== */}
         {isIndigency && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
@@ -341,7 +384,9 @@ export function Certificate({ r, residents = [] }) {
           </div>
         )}
 
-        {/* 4. CERTIFICATE OF GOOD MORAL CHARACTER */}
+        {/* ====================================================================
+            TEMPLATE 4: CERTIFICATE OF GOOD MORAL CHARACTER
+            ==================================================================== */}
         {isGoodMoral && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
@@ -400,7 +445,9 @@ export function Certificate({ r, residents = [] }) {
           </div>
         )}
 
-        {/* 5. CERTIFICATION OF RESIDENCY */}
+        {/* ====================================================================
+            TEMPLATE 5: CERTIFICATION OF RESIDENCY (DEFAULT FALLBACK)
+            ==================================================================== */}
         {!isFirstTimeJobseeker && !isClearance && !isIndigency && !isGoodMoral && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
@@ -446,8 +493,11 @@ export function Certificate({ r, residents = [] }) {
           </div>
         )}
 
-        {/* Signatory Block */}
+        {/* ====================================================================
+            SIGNATORY BLOCK
+            ==================================================================== */}
         <section className="mt-14 flex items-end justify-between">
+          {/* Left Signatory: Required witness signature only for R.A. 11261 Oath of Undertaking */}
           {isFirstTimeJobseeker ? (
             <div className="w-60 text-left">
               <p className="mb-6 text-xs italic text-slate-700">Witnessed by:</p>
@@ -462,6 +512,7 @@ export function Certificate({ r, residents = [] }) {
             <div />
           )}
 
+          {/* Right Signatory: Punong Barangay */}
           <div className="w-64 pr-6 text-center">
             <p className="font-sans text-[15px] font-bold tracking-wide text-black">
               <span
@@ -482,7 +533,9 @@ export function Certificate({ r, residents = [] }) {
         </section>
       </div>
 
-      {/* Bottom Branding & Control Footer */}
+      {/* ====================================================================
+          BOTTOM BRANDING & CONTROL NUMBER FOOTER
+          ==================================================================== */}
       <footer className="mt-8 flex items-end justify-between pt-2">
         <img
           src="/butuan-on.webp"
