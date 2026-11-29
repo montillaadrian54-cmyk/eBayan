@@ -19,6 +19,7 @@ const navIcons = {
   permits: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" /></>,
   reports: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   access: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z" /><path d="M9 11a3 3 0 1 1 6 0M8 17a4 4 0 0 1 8 0" /></>,
+  logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
 }
 
 function NavIcon({ name }) {
@@ -314,7 +315,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="shrink-0 border-b-4 border-amber-500 bg-teal-900 p-3 text-teal-50 lg:border-b-0 lg:border-r-4 lg:p-4 lg:w-64">
+      <aside className="shrink-0 border-b-4 border-amber-500 bg-teal-900 p-3 text-teal-50 lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-b-0 lg:border-r-4 lg:p-4">
         <div className="mb-2 flex items-center gap-3 lg:mb-6">
           <img
             src="/eBayan.svg"
@@ -359,6 +360,15 @@ export default function App() {
             ))}
           </div>
         </nav>
+
+        <button
+          type="button"
+          onClick={() => supabase.auth.signOut()}
+          className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-teal-50 transition-colors duration-200 hover:bg-teal-800 motion-reduce:transition-none lg:mt-auto"
+        >
+          <NavIcon name="logout" />
+          Log out
+        </button>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -370,7 +380,6 @@ export default function App() {
             Cloud Synced · {users.filter(u => u.status === 'active').length} users
           </span>
           <span className="text-sm text-slate-600">{me?.display_name}</span>
-          <button className="text-xs text-amber-700 underline" onClick={() => supabase.auth.signOut()}>Log out</button>
         </header>
 
         <main className="min-w-0 flex-1 p-3 sm:p-4 md:p-6">
