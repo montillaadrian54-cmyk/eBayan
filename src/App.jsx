@@ -62,12 +62,20 @@ const normalizeRow = (name, row) => {
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [page, setPage] = useState('dashboard')
+  const [isDarkMode, setIsDarkMode] = useState(
+    () => localStorage.getItem('ebayan-theme') === 'dark'
+  )
   const [indicatorStyle, setIndicatorStyle] = useState({ opacity: 0 })
   const navItemsRef = useRef(null)
 
   const [data, setData] = useState(empty)
   const [users, setUsers] = useState([])
   const [loaded, setLoaded] = useState(false)
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode)
+    localStorage.setItem('ebayan-theme', isDarkMode ? 'dark' : 'light')
+  }, [isDarkMode])
 
   useLayoutEffect(() => {
     const updateIndicator = () => {
@@ -380,6 +388,30 @@ export default function App() {
             Cloud Synced · {users.filter(u => u.status === 'active').length} users
           </span>
           <span className="text-sm text-slate-600">{me?.display_name}</span>
+          <button
+            type="button"
+            onClick={() => setIsDarkMode((current) => !current)}
+            aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            className={
+              'flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ' +
+              (isDarkMode
+                ? 'border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100')
+            }
+          >
+            {isDarkMode ? (
+              <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13z" />
+              </svg>
+            )}
+            {isDarkMode ? 'Light mode' : 'Dark mode'}
+          </button>
         </header>
 
         <main className="min-w-0 flex-1 p-3 sm:p-4 md:p-6">
