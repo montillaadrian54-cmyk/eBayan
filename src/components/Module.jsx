@@ -5,6 +5,25 @@ import { Modal } from './Common'
 import { Form } from './form'
 import { Certificate } from './Certificate'
 
+const getNextCertificateSequence = (rows) => {
+  const year = new Date().getFullYear();
+  const pattern = new RegExp(`^CERT-${year}-(\\d+)$`, 'i');
+
+  return rows.reduce((highest, row) => {
+    const code = String(
+      row.code ?? row.control_number ?? row.certificate_code ?? ''
+    ).trim();
+    const match = code.match(pattern);
+
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0) + 1;
+};
+
+const formatCertificateCode = (sequence) => {
+  const year = new Date().getFullYear();
+  return `CERT-${year}-${String(sequence).padStart(4, '0')}`;
+};
+
 const parseCSV = (text) => {
   const rows = [];
   let row = [];
@@ -194,6 +213,10 @@ export function Module({
           .filter(Boolean)
       );
 
+      let nextCertificateSequence =
+        name === 'certificates'
+          ? getNextCertificateSequence(rows)
+          : 0;
       let added = 0;
       const errors = [];
 
@@ -202,7 +225,12 @@ export function Module({
         const line = i + 2;
 
         const missing = fields
-          .filter(([field, , , required]) => required && !record[field])
+          .filter(
+            ([field, , , required]) =>
+              required &&
+              !(name === 'certificates' && field === 'code') &&
+              !record[field]
+          )
           .map(([field]) => field);
 
         if (missing.length) {
@@ -210,8 +238,10 @@ export function Module({
           continue;
         }
 
-        if (codes.has(record[key].toLowerCase())) {
-          errors.push(`Row ${line}: ${fields[0][1]} ${record[key]} already exists`);
+        if (record[key] && codes.has(record[key].toLowerCase())) {
+          errors.push(
+            `Row ${line}: ${fields[0][1]} ${record[key]} already exists`
+          );
           continue;
         }
 
@@ -252,13 +282,25 @@ export function Module({
             : {}),
         };
 
+        if (name === 'certificates' && !payload.code) {
+          payload.code = formatCertificateCode(nextCertificateSequence);
+          nextCertificateSequence++;
+        }
+
         const error = await saveRow(name, payload);
 
         if (error) {
           errors.push(`Row ${line}: ${error}`);
         } else {
-          codes.add(record[key].toLowerCase());
+          codes.add(String(payload[key]).toLowerCase());
           added++;
+
+          if (name === 'certificates') {
+            nextCertificateSequence = Math.max(
+              nextCertificateSequence,
+              getNextCertificateSequence([payload])
+            );
+          }
         }
       }
 
@@ -341,7 +383,13 @@ export function Module({
           {!arch && (
             <button
               className={pri + ' flex-1 sm:flex-none'}
-              onClick={() => setEd({})}
+              onClick={() =>
+                setEd(
+                  name === 'certificates'
+                    ? { code: formatCertificateCode(getNextCertificateSequence(rows)) }
+                    : {}
+                )
+              }
             >
               + Add
             </button>
