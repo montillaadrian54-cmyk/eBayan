@@ -386,30 +386,96 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
                 <td className="whitespace-nowrap px-4 py-3 text-right">
                   {name === 'certificates' && (
                     <button
-                      className="mr-3 text-amber-700"
+                      type="button"
+                      title="Preview certificate"
+                      aria-label="Preview certificate"
+                      className="mr-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-amber-700 transition hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
                       onClick={() => setPrev(row)}
                     >
-                      Preview
+                      <svg
+                        aria-hidden="true"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
                     </button>
                   )}
 
                   {!row.archived && (
                     <button
-                      className="mr-3 text-teal-700"
+                      type="button"
+                      title="Edit record"
+                      aria-label="Edit record"
+                      className="mr-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-teal-700 transition hover:bg-teal-50 hover:text-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
                       onClick={() => setEd(row)}
                     >
-                      Edit
+                      <svg
+                        aria-hidden="true"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                      </svg>
                     </button>
                   )}
 
                   <button
-                    className="text-slate-500"
+                    type="button"
+                    title={row.archived ? 'Restore record' : 'Archive record'}
+                    aria-label={row.archived ? 'Restore record' : 'Archive record'}
+                    className={
+                      'inline-flex h-8 w-8 items-center justify-center rounded-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ' +
+                      (row.archived
+                        ? 'text-teal-700 hover:bg-teal-50 hover:text-teal-900 focus-visible:outline-teal-600'
+                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-slate-500')
+                    }
                     onClick={async () => {
                       const error = await toggleArchive(name, row);
                       if (error) window.alert(error);
                     }}
                   >
-                    {row.archived ? 'Restore' : 'Archive'}
+                    {row.archived ? (
+                      <svg
+                        aria-hidden="true"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8" />
+                        <path d="M3 3v5h5" />
+                      </svg>
+                    ) : (
+                      <svg
+                        aria-hidden="true"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                        viewBox="0 0 24 24"
+                      >
+                        <rect x="3" y="4" width="18" height="4" rx="1" />
+                        <path d="M5 8v12h14V8M10 12h4" />
+                      </svg>
+                    )}
                   </button>
                 </td>
               </tr>
