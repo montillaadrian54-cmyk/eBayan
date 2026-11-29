@@ -394,7 +394,7 @@ export default function App() {
             aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             className={
-              'flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ' +
+              'flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ' +
               (isDarkMode
                 ? 'border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100')
@@ -410,7 +410,6 @@ export default function App() {
                 <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13z" />
               </svg>
             )}
-            {isDarkMode ? 'Light mode' : 'Dark mode'}
           </button>
         </header>
 
