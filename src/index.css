@@ -92,6 +92,31 @@ html.dark .border-slate-300 {
   border-color: #475569;
 }
 
+/* Keep certificate and generated report previews readable in dark mode. */
+html.dark .print-area {
+  background-color: #fff;
+  color: #1e293b;
+}
+
+html.dark .print-area .text-slate-900 {
+  color: #0f172a;
+}
+
+html.dark .print-area .text-slate-800,
+html.dark .print-area .text-slate-700,
+html.dark .print-area .text-slate-600,
+html.dark .print-area .text-slate-500 {
+  color: #475569;
+}
+
+html.dark .print-area .text-teal-900 {
+  color: #134e4a;
+}
+
+html.dark .print-area .border-slate-200 {
+  border-color: #cbd5e1;
+}
+
 html.dark input,
 html.dark textarea,
 html.dark select {
