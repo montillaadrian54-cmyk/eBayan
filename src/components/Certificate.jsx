@@ -26,8 +26,12 @@ export function Certificate({ r }) {
   const { day, ordinal, month, yearShort } = parseDateParts(r.record_date);
   const isIndigency = (r.type || '').toUpperCase().includes('INDIGENCY');
 
-  // Helper to render crisp, baseline-aligned underlined values or clean blank spaces
-  const Blank = ({ value, fallback = '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0', bold = true, upper = false }) => (
+  const Blank = ({
+    value,
+    fallback = '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0',
+    bold = true,
+    upper = false,
+  }) => (
     <span
       className={`underline decoration-black decoration-1 underline-offset-4 ${
         bold ? 'font-bold' : 'font-semibold'
@@ -137,33 +141,4 @@ export function Certificate({ r }) {
         {/* Signatory Block */}
         <section className="mt-16 flex justify-end pr-6">
           <div className="w-64 text-center">
-            <p className="font-sans text-[15px] font-extrabold uppercase tracking-wide text-black">
-              MARILYN C. BURDEOS
-            </p>
-            <p className="text-sm font-medium text-slate-900">Punong Barangay</p>
-          </div>
-        </section>
-      </div>
-
-      {/* Bottom Branding & Control Footer */}
-      <footer className="mt-12 flex items-end justify-between pt-4">
-        <div className="select-none font-sans leading-none">
-          <div className="flex items-center gap-0.5 text-2xl font-black italic tracking-tight">
-            <span className="taext-sky-700">BUTUAN</span>
-            <span className="text-lime-600">ON</span>
-          </div>
-          <p className="text-[10px] font-bold italic tracking-wider text-sky-800">
-            A City Ascending!
-          </p>
-        </div>
-
-        {r.code && (
-          <p className="font-sans text-[11px] text-slate-500">
-            Control No.:{' '}
-            <span className="font-semibold text-slate-700">{r.code}</span>
-          </p>
-        )}
-      </footer>
-    </div>
-  );
-}
+            <p className="font-sans text-[15px] font-bold
