@@ -127,7 +127,13 @@ const normalizeBirthDate = (value) => {
     : date;
 };
 
-export function Module({ name, rows, saveRow, toggleArchive }) {
+export function Module({
+  name,
+  rows,
+  residents = [],
+  saveRow,
+  toggleArchive,
+}) {
   const { label, fields } = MODULES[name];
   const fk = fields.find((field) =>
     ['status', 'purok'].includes(field[0])
@@ -500,6 +506,7 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
           name={name}
           row={ed}
           rows={rows}
+          residents={residents}
           onClose={() => setEd(null)}
           onSave={save}
         />
@@ -511,7 +518,7 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
           wide
           onClose={() => setPrev(null)}
         >
-          <Certificate r={prev} />
+          <Certificate r={prev} residents={residents} />
 
           <div className="mt-4 text-right">
             <button
