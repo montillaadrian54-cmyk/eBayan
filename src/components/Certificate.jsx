@@ -26,12 +26,8 @@ export function Certificate({ r }) {
   const { day, ordinal, month, yearShort } = parseDateParts(r.record_date);
   const isIndigency = (r.type || '').toUpperCase().includes('INDIGENCY');
 
-  const Blank = ({
-    value,
-    fallback = '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0',
-    bold = true,
-    upper = false,
-  }) => (
+  // Helper to render crisp, baseline-aligned underlined values or clean blank spaces
+  const Blank = ({ value, fallback = '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0', bold = true, upper = false }) => (
     <span
       className={`underline decoration-black decoration-1 underline-offset-4 ${
         bold ? 'font-bold' : 'font-semibold'
@@ -44,7 +40,7 @@ export function Certificate({ r }) {
   return (
     <div className="print-area mx-auto flex min-h-[10.5in] w-full max-w-[8.5in] flex-col justify-between bg-white px-14 py-10 font-serif text-black print:m-0 print:min-h-[10in] print:max-w-none print:px-10 print:py-6">
       <div>
-        {/* Official Header (Barangay Mahay Seal Only) */}
+        {/* Clean Centered Official Header */}
         <header className="flex flex-col items-center text-center">
           <Seal size={76} />
           <p className="mt-3 text-sm font-medium text-slate-900">
@@ -72,7 +68,7 @@ export function Certificate({ r }) {
           TO WHOM IT MAY CONCERN:
         </p>
 
-        {/* Body Paragraphs */}
+        {/* Body Paragraphs with Baseline-Aligned Underlines */}
         <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
           <p className="indent-12">
             This is to certify that{' '}
@@ -151,11 +147,15 @@ export function Certificate({ r }) {
 
       {/* Bottom Branding & Control Footer */}
       <footer className="mt-12 flex items-end justify-between pt-4">
-        <img
-          src="/butuan-on-logo-png_seeklogo-367796.webp"
-          alt="Butuan ON - A City Ascending!"
-          className="h-20 w-auto object-contain"
-        />
+        <div className="select-none font-sans leading-none">
+          <div className="flex items-center gap-0.5 text-2xl font-black italic tracking-tight">
+            <span className="text-sky-700">BUTUAN</span>
+            <span className="text-lime-600">ON</span>
+          </div>
+          <p className="text-[10px] font-bold italic tracking-wider text-sky-800">
+            A City Ascending!
+          </p>
+        </div>
 
         {r.code && (
           <p className="font-sans text-[11px] text-slate-500">
