@@ -149,7 +149,7 @@ export function Certificate({ r }) {
       <footer className="mt-12 flex items-end justify-between pt-4">
         <div className="select-none font-sans leading-none">
           <div className="flex items-center gap-0.5 text-2xl font-black italic tracking-tight">
-            <span className="text-sky-700">BUTUAN</span>
+            <span className="taext-sky-700">BUTUAN</span>
             <span className="text-lime-600">ON</span>
           </div>
           <p className="text-[10px] font-bold italic tracking-wider text-sky-800">
