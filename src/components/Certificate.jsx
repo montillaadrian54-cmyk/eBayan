@@ -162,15 +162,16 @@ export function Certificate({ r }) {
 
       {/* Bottom Branding & Control Footer */}
       <footer className="mt-12 flex items-end justify-between pt-4">
-        <div className="select-none font-sans leading-none">
-          <div className="flex items-center gap-0.5 text-2xl font-black italic tracking-tight">
-            <span className="text-sky-700">BUTUAN</span>
-            <span className="text-lime-600">ON</span>
-          </div>
-          <p className="text-[10px] font-bold italic tracking-wider text-sky-800">
-            A City Ascending!
-          </p>
-        </div>
+        <img
+          src="/butuan-on.webp"
+          alt="Butuan ON - A City Ascending!"
+          style={{
+            height: '80px',
+            width: 'auto',
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
 
         {r.code && (
           <p className="font-sans text-[11px] text-slate-500">
