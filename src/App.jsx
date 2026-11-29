@@ -76,9 +76,12 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
 
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle('dark', isDarkMode)
-    localStorage.setItem('ebayan-theme', isDarkMode ? 'dark' : 'light')
-  }, [isDarkMode])
+  document.documentElement.classList.toggle(
+    'dark',
+    Boolean(session) && isDarkMode
+  )
+  localStorage.setItem('ebayan-theme', isDarkMode ? 'dark' : 'light')
+}, [isDarkMode, session])
 
   useLayoutEffect(() => {
     const updateIndicator = () => {
