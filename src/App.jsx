@@ -9,6 +9,35 @@ import { Search } from './components/Search'
 import { Reports } from './components/Reports'
 import { Access } from './components/Access'
 
+const navIcons = {
+  dashboard: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h14V9M9 21v-7h6v7" /></>,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>,
+  residents: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4.6V20" /></>,
+  transactions: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
+  certificates: <><path d="M6 3h8l5 5v8M14 3v6h5M6 7H4v14h11v-2" /><circle cx="17" cy="17" r="3" /><path d="m15.5 19.5-.5 3 2-1 2 1-.5-3" /></>,
+  complaints: <><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 4a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" /><path d="M8 12h8M8 9h5" /></>,
+  permits: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3" /></>,
+  reports: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+  access: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z" /><path d="M9 11a3 3 0 1 1 6 0M8 17a4 4 0 0 1 8 0" /></>,
+}
+
+function NavIcon({ name }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-4 w-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.8"
+      viewBox="0 0 24 24"
+    >
+      {navIcons[name]}
+    </svg>
+  )
+}
+
 const empty = () =>
   Object.fromEntries(Object.keys(MODULES).map((k) => [k, []]))
 
@@ -308,7 +337,7 @@ export default function App() {
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-500 ease-in-out motion-reduce:transition-none"
+              className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-amber-500 transition-[transform,width,height] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               style={indicatorStyle}
             />
 
@@ -318,12 +347,13 @@ export default function App() {
                 data-nav-page={k}
                 onClick={() => setPage(k)}
                 className={
-                  'relative z-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-500 motion-reduce:transition-none lg:block lg:w-full ' +
+                  'relative z-10 flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors duration-200 motion-reduce:transition-none lg:w-full ' +
                   (page === k
                     ? 'font-semibold text-teal-950'
                     : 'text-teal-50 hover:bg-teal-800')
                 }
               >
+                <NavIcon name={k} />
                 {l}
               </button>
             ))}
