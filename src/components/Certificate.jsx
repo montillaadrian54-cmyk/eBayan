@@ -1,40 +1,104 @@
-import { Seal } from './Common';
+import { Seal } from './Common'
 
-export function Certificate({ r }) {
+const getAge = (birthDate, issueDate) => {
+  if (!birthDate) return ''
+
+  const birth = new Date(`${birthDate}T00:00:00`)
+  const asOf = issueDate ? new Date(`${issueDate}T00:00:00`) : new Date()
+
+  if (Number.isNaN(birth.getTime()) || Number.isNaN(asOf.getTime())) return ''
+
+  let age = asOf.getFullYear() - birth.getFullYear()
+  const birthdayHasPassed =
+    asOf.getMonth() > birth.getMonth() ||
+    (asOf.getMonth() === birth.getMonth() &&
+      asOf.getDate() >= birth.getDate())
+
+  if (!birthdayHasPassed) age--
+
+  return age >= 0 ? age : ''
+}
+
+export function Certificate({ r, residents = [] }) {
   const parseDateParts = (dateStr) => {
     if (!dateStr) {
-      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____', yearFull: '20____' };
+      return {
+        day: '____',
+        ordinal: 'th',
+        month: '____________',
+        yearShort: '____',
+        yearFull: '20____',
+      }
     }
-    const date = new Date(dateStr + 'T00:00:00');
+
+    const date = new Date(dateStr + 'T00:00:00')
     if (isNaN(date.getTime())) {
-      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____', yearFull: '20____' };
+      return {
+        day: '____',
+        ordinal: 'th',
+        month: '____________',
+        yearShort: '____',
+        yearFull: '20____',
+      }
     }
-    const d = date.getDate();
+
+    const d = date.getDate()
     const ordinal =
       d % 10 === 1 && d !== 11
         ? 'st'
         : d % 10 === 2 && d !== 12
-        ? 'nd'
-        : d % 10 === 3 && d !== 13
-        ? 'rd'
-        : 'th';
-    const month = date.toLocaleDateString('en-US', { month: 'long' });
-    const yearFull = String(date.getFullYear());
-    const yearShort = yearFull.slice(-2);
-    return { day: d, ordinal, month, yearShort, yearFull };
-  };
+          ? 'nd'
+          : d % 10 === 3 && d !== 13
+            ? 'rd'
+            : 'th'
+    const month = date.toLocaleDateString('en-US', { month: 'long' })
+    const yearFull = String(date.getFullYear())
+    const yearShort = yearFull.slice(-2)
 
-  const { day, ordinal, month, yearShort, yearFull } = parseDateParts(r.record_date);
-  const docType = (r.type || 'CERTIFICATE OF INDIGENCY').toUpperCase();
+    return { day: d, ordinal, month, yearShort, yearFull }
+  }
 
-  const isIndigency = docType.includes('INDIGENCY');
-  const isClearance = docType.includes('CLEARANCE');
-  const isGoodMoral = docType.includes('GOOD MORAL') || docType.includes('MORAL');
+  const { day, ordinal, month, yearShort, yearFull } = parseDateParts(
+    r.record_date
+  )
+  const docType = (r.type || 'CERTIFICATE OF INDIGENCY').toUpperCase()
+
+  const resident =
+    residents.find(
+      (item) => String(item.id) === String(r.related_resident_id)
+    ) ||
+    (() => {
+      const matches = residents.filter(
+        (item) =>
+          String(item.full_name || '').trim().toLowerCase() ===
+          String(r.resident_name || '').trim().toLowerCase()
+      )
+      return matches.length === 1 ? matches[0] : null
+    })()
+
+  const residentName =
+    resident?.full_name ||
+    [
+      resident?.first_name,
+      resident?.middle_name,
+      resident?.last_name,
+    ]
+      .filter(Boolean)
+      .join(' ') ||
+    r.resident_name
+  const residentAge = resident
+    ? getAge(resident.birth_date, r.record_date)
+    : ''
+  const residentPurok = resident?.purok || ''
+
+  const isIndigency = docType.includes('INDIGENCY')
+  const isClearance = docType.includes('CLEARANCE')
+  const isGoodMoral = docType.includes('GOOD MORAL') || docType.includes('MORAL')
   const isFirstTimeJobseeker =
     docType.includes('JOBSEEKER') ||
     docType.includes('JOB SEEKER') ||
     docType.includes('FIRST TIME') ||
-    docType.includes('11261');
+    docType.includes('11261')
 
   const Blank = ({
     value,
@@ -49,18 +113,18 @@ export function Certificate({ r }) {
     >
       {value ? `\u00A0${value}\u00A0` : fallback}
     </span>
-  );
+  )
 
   // Display exact title per official template
   const displayTitle = isClearance
     ? 'BARANGAY CLEARANCE'
     : isIndigency
-    ? 'CERTIFICATE OF INDIGENCY'
-    : isGoodMoral
-    ? 'CERTIFICATE OF GOOD MORAL CHARACTER'
-    : isFirstTimeJobseeker
-    ? 'BARANGAY CERTIFICATION'
-    : r.type || 'CERTIFICATION OF RESIDENCY';
+      ? 'CERTIFICATE OF INDIGENCY'
+      : isGoodMoral
+        ? 'CERTIFICATE OF GOOD MORAL CHARACTER'
+        : isFirstTimeJobseeker
+          ? 'BARANGAY CERTIFICATION'
+          : r.type || 'CERTIFICATION OF RESIDENCY'
 
   return (
     <div className="print-area mx-auto flex min-h-[10.5in] w-full max-w-[8.5in] flex-col justify-between bg-white px-14 py-10 font-serif text-black print:m-0 print:min-h-[10in] print:max-w-none print:px-10 print:py-6">
@@ -98,23 +162,21 @@ export function Certificate({ r }) {
           TO WHOM IT MAY CONCERN:
         </p>
 
-        {/* ============================================================
-            1. FIRST TIME JOBSEEKER (R.A. 11261)
-           ============================================================ */}
+        {/* 1. FIRST TIME JOBSEEKER (R.A. 11261) */}
         {isFirstTimeJobseeker && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
               This is to certify that{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(30)}
                 upper
               />
-              , <Blank value={r.age} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              , <Blank value={residentAge} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               years of age,{' '}
               <span>{r.civil_status || 'single/married/widow/live-in'}</span>, a
               resident of Purok{' '}
-              <Blank value={r.purok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
+              <Blank value={residentPurok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
               Barangay Mahay, Butuan City for{' '}
               <Blank
                 value={r.years_resided}
@@ -160,9 +222,7 @@ export function Certificate({ r }) {
           </div>
         )}
 
-        {/* ============================================================
-            2. BARANGAY CLEARANCE (Official Barangay Mahay Clearance)
-           ============================================================ */}
+        {/* 2. BARANGAY CLEARANCE */}
         {isClearance && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
@@ -170,15 +230,15 @@ export function Certificate({ r }) {
               Government Code of 1991,{' '}
               <span className="font-bold">CLEARANCE</span> is hereby given to{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(30)}
                 upper
               />
-              , <Blank value={r.age} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              , <Blank value={residentAge} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               years of age, Filipino,{' '}
               <span>{r.civil_status || 'married/widow/live-in/single'}</span> is
               a bona fide resident of Purok{' '}
-              <Blank value={r.purok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
+              <Blank value={residentPurok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
               Barangay Mahay, Butuan City.
             </p>
 
@@ -198,7 +258,7 @@ export function Certificate({ r }) {
             <p className="indent-12">
               This clearance is given upon the request of Mr./Ms./Mrs.{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(28)}
                 upper
               />{' '}
@@ -226,30 +286,28 @@ export function Certificate({ r }) {
           </div>
         )}
 
-        {/* ============================================================
-            3. CERTIFICATE OF INDIGENCY
-           ============================================================ */}
+        {/* 3. CERTIFICATE OF INDIGENCY */}
         {isIndigency && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
               This is to certify that{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(32)}
                 upper
               />
-              , <Blank value={r.age} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              , <Blank value={residentAge} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               years of age,{' '}
               <span>{r.civil_status || 'married/widow/single/live-in'}</span> and
               a resident of Purok-
-              <Blank value={r.purok} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              <Blank value={residentPurok} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               Barangay Mahay, Butuan City.
             </p>
 
             <p className="indent-12">
               This certifies further that{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(32)}
                 upper
               />{' '}
@@ -283,23 +341,21 @@ export function Certificate({ r }) {
           </div>
         )}
 
-        {/* ============================================================
-            4. CERTIFICATE OF GOOD MORAL CHARACTER
-           ============================================================ */}
+        {/* 4. CERTIFICATE OF GOOD MORAL CHARACTER */}
         {isGoodMoral && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
               This is to certify that{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(32)}
                 upper
               />
-              , <Blank value={r.age} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              , <Blank value={residentAge} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               years of age,{' '}
               <span>{r.civil_status || 'married/widow/single/live-in'}</span>{' '}
               and a resident of Purok-
-              <Blank value={r.purok} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              <Blank value={residentPurok} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               Barangay Mahay, Butuan City, is personally known to the
               undersigned to be a person of{' '}
               <span className="font-bold">GOOD MORAL CHARACTER</span> and good
@@ -309,7 +365,7 @@ export function Certificate({ r }) {
             <p className="indent-12">
               This certifies further that{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(32)}
                 upper
               />{' '}
@@ -344,23 +400,21 @@ export function Certificate({ r }) {
           </div>
         )}
 
-        {/* ============================================================
-            5. CERTIFICATION OF RESIDENCY (Official Barangay Mahay Residency)
-           ============================================================ */}
+        {/* 5. CERTIFICATION OF RESIDENCY */}
         {!isFirstTimeJobseeker && !isClearance && !isIndigency && !isGoodMoral && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
               This is to certify that{' '}
               <Blank
-                value={r.resident_name}
+                value={residentName}
                 fallback={'\u00A0'.repeat(32)}
                 upper
               />
-              , <Blank value={r.age} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              , <Blank value={residentAge} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
               years of age,{' '}
               <span>{r.civil_status || 'married/widow/single/live-in'}</span> and
               a resident of Purok{' '}
-              <Blank value={r.purok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
+              <Blank value={residentPurok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
               Barangay Mahay, Butuan City.
             </p>
 
@@ -394,7 +448,6 @@ export function Certificate({ r }) {
 
         {/* Signatory Block */}
         <section className="mt-14 flex items-end justify-between">
-          {/* Left-side Witnessed By block for First Time Jobseeker (optional official witness) */}
           {isFirstTimeJobseeker ? (
             <div className="w-60 text-left">
               <p className="mb-6 text-xs italic text-slate-700">Witnessed by:</p>
@@ -409,7 +462,6 @@ export function Certificate({ r }) {
             <div />
           )}
 
-          {/* Punong Barangay Signature */}
           <div className="w-64 pr-6 text-center">
             <p className="font-sans text-[15px] font-bold tracking-wide text-black">
               <span
@@ -452,5 +504,5 @@ export function Certificate({ r }) {
         )}
       </footer>
     </div>
-  );
+  )
 }
