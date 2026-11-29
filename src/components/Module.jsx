@@ -47,10 +47,17 @@ const parseCSV = (text) => {
   return rows;
 };
 
-const parseResidentCSV = (rows) => {
-  if (!rows.length) return [];
+const normalizeHeader = (header) =>
+  String(header)
+    .trim()
+    .toLowerCase()
+    .replace(/\u00a0/g, ' ')
+    .replace(/[_-]/g, ' ')
+    .replace(/[^a-z0-9 ]/g, '')
+    .replace(/\s+/g, ' ');
 
-  const aliases = {
+const CSV_ALIASES = {
+  residents: {
     resident_code: ['resident_code', 'resident code', 'code', 'id_number'],
     first_name: ['first_name', 'first name', 'firstname'],
     middle_name: ['middle_name', 'middle name', 'middlename'],
@@ -62,26 +69,53 @@ const parseResidentCSV = (rows) => {
     occupation: ['occupation'],
     voter_status: ['voter_status', 'voter status', 'voterstatus'],
     contact_number: ['contact_number', 'contact no.', 'contact no', 'contact'],
-  };
+  },
+  transactions: {
+    code: ['transaction_code'],
+    resident_name: ['payor_payee', 'related_resident_name'],
+    record_date: ['date'],
+  },
+  certificates: {
+    code: ['control_number', 'certificate_code'],
+    resident_name: ['related_resident_name'],
+    record_date: ['issue_date'],
+  },
+  complaints: {
+    code: ['complaint_code'],
+    complainant: ['complainant_name'],
+    respondent: ['respondent_name'],
+    nature: ['type'],
+    record_date: ['incident_date'],
+  },
+  permits: {
+    code: ['permit_code'],
+    applicant: ['applicant_name'],
+    application_date: ['applicationDate', 'record_date'],
+    expiry: ['expiry_date'],
+  },
+};
 
-  const headers = rows[0].map((header) =>
-    String(header).trim().toLowerCase().replace(/\u00a0/g, ' ')
-  );
+const parseModuleCSV = (rows, name, fields) => {
+  if (!rows.length) return { records: [], matchedColumns: 0 };
 
-  const columns = {};
-
-  Object.entries(aliases).forEach(([field, names]) => {
-    columns[field] = headers.findIndex((header) => names.includes(header));
+  const headers = rows[0].map(normalizeHeader);
+  const aliases = CSV_ALIASES[name] || {};
+  const columns = fields.map(([key, label]) => {
+    const names = [key, label, ...(aliases[key] || [])].map(normalizeHeader);
+    return headers.findIndex((header) => names.includes(header));
   });
 
-  return rows.slice(1).map((values) =>
-    Object.fromEntries(
-      Object.entries(columns).map(([field, index]) => [
-        field,
-        index >= 0 ? values[index]?.trim() || '' : '',
-      ])
-    )
-  );
+  return {
+    matchedColumns: columns.filter((index) => index >= 0).length,
+    records: rows.slice(1).map((values) =>
+      Object.fromEntries(
+        fields.map(([key], index) => [
+          key,
+          columns[index] >= 0 ? values[columns[index]]?.trim() || '' : '',
+        ])
+      )
+    ),
+  };
 };
 
 const normalizeBirthDate = (value) => {
@@ -131,83 +165,85 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
     setImporting(true);
 
     try {
-      const imported = parseResidentCSV(parseCSV(await file.text()));
+      const { records, matchedColumns } = parseModuleCSV(
+        parseCSV(await file.text()),
+        name,
+        fields
+      );
 
-      if (!imported.length) {
-        window.alert('The CSV file contains no resident records.');
+      if (!matchedColumns) {
+        window.alert(`The CSV headers do not match any fields for ${label}.`);
         return;
       }
 
+      if (!records.length) {
+        window.alert(`The CSV file contains no ${label.toLowerCase()} records.`);
+        return;
+      }
+
+      const key = fields[0][0];
       const codes = new Set(
         rows
-          .map((row) =>
-            String(row.resident_code ?? row.code ?? '').trim().toLowerCase()
-          )
+          .map((row) => String(row[key] ?? '').trim().toLowerCase())
           .filter(Boolean)
       );
 
       let added = 0;
       const errors = [];
 
-      for (let i = 0; i < imported.length; i++) {
-        const record = imported[i];
+      for (let i = 0; i < records.length; i++) {
+        const record = records[i];
         const line = i + 2;
 
-        const required = [
-          'resident_code',
-          'first_name',
-          'last_name',
-          'birth_date',
-          'sex',
-          'civil_status',
-          'purok',
-        ];
-
-        const missing = required.filter((field) => !record[field]);
+        const missing = fields
+          .filter(([field, , , required]) => required && !record[field])
+          .map(([field]) => field);
 
         if (missing.length) {
           errors.push(`Row ${line}: missing ${missing.join(', ')}`);
           continue;
         }
 
-        if (codes.has(record.resident_code.toLowerCase())) {
+        if (codes.has(record[key].toLowerCase())) {
+          errors.push(`Row ${line}: ${fields[0][1]} ${record[key]} already exists`);
+          continue;
+        }
+
+        const invalidSelect = fields.find(
+          ([field, , type, , options]) =>
+            type === 'select' &&
+            record[field] &&
+            !options.includes(record[field])
+        );
+
+        if (invalidSelect) {
+          errors.push(`Row ${line}: invalid ${invalidSelect[1]}`);
+          continue;
+        }
+
+        const invalidNumber = fields.find(
+          ([field, fieldLabel, type]) =>
+            type === 'number' &&
+            record[field] &&
+            (!Number.isFinite(Number(record[field])) ||
+              Number(record[field]) < 0)
+        );
+
+        if (invalidNumber) {
           errors.push(
-            `Row ${line}: resident code ${record.resident_code} already exists`
+            `Row ${line}: ${invalidNumber[1]} must be a non-negative number`
           );
-          continue;
-        }
-
-        if (!['Male', 'Female'].includes(record.sex)) {
-          errors.push(`Row ${line}: sex must be Male or Female`);
-          continue;
-        }
-
-        if (![
-          'Single',
-          'Married',
-          'Widowed',
-          'Separated',
-          'Divorced',
-        ].includes(record.civil_status)) {
-          errors.push(`Row ${line}: invalid civil status`);
-          continue;
-        }
-
-        if (![
-          'Purok 1',
-          'Purok 2',
-          'Purok 3',
-          'Purok 4',
-          'Purok 5',
-        ].includes(record.purok)) {
-          errors.push(`Row ${line}: purok must be Purok 1 to Purok 5`);
           continue;
         }
 
         const payload = {
           ...record,
-          birth_date: normalizeBirthDate(record.birth_date),
-          voter_status: record.voter_status || 'Not registered',
+          ...(name === 'residents'
+            ? {
+                birth_date: normalizeBirthDate(record.birth_date),
+                voter_status: record.voter_status || 'Not registered',
+              }
+            : {}),
         };
 
         const error = await saveRow(name, payload);
@@ -215,12 +251,19 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
         if (error) {
           errors.push(`Row ${line}: ${error}`);
         } else {
-          codes.add(record.resident_code.toLowerCase());
+          codes.add(record[key].toLowerCase());
           added++;
         }
       }
 
-      const summary = `${added} resident${added === 1 ? '' : 's'} imported.`;
+      const recordType = {
+        residents: 'resident',
+        transactions: 'transaction',
+        certificates: 'certificate',
+        complaints: 'complaint',
+        permits: 'permit',
+      }[name];
+      const summary = `${added} ${recordType}${added === 1 ? '' : 's'} imported.`;
 
       window.alert(
         errors.length
@@ -260,13 +303,13 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
         )}
 
         <div className="flex gap-2 sm:ml-auto">
-          {name === 'residents' && !arch && (
+          {!arch && (
             <>
               <input
                 type="file"
                 accept=".csv,text/csv"
                 className="hidden"
-                id="resident-csv-input"
+                id={`${name}-csv-input`}
                 onChange={importCSV}
               />
               <button
@@ -274,7 +317,7 @@ export function Module({ name, rows, saveRow, toggleArchive }) {
                 className={gh + ' flex-1 sm:flex-none'}
                 disabled={importing}
                 onClick={() =>
-                  document.getElementById('resident-csv-input')?.click()
+                  document.getElementById(`${name}-csv-input`)?.click()
                 }
               >
                 {importing ? 'Importing…' : 'Import CSV'}
