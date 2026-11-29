@@ -166,7 +166,7 @@ export function Certificate({ r }) {
           src="/butuan-on.webp"
           alt="Butuan ON - A City Ascending!"
           style={{
-            height: '80px',
+            height: '150px',
             width: 'auto',
             objectFit: 'contain',
             display: 'block',
