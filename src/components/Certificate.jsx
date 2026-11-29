@@ -151,11 +151,10 @@ export function Certificate({ r }) {
 
       {/* Bottom Branding & Control Footer */}
       <footer className="mt-12 flex items-end justify-between pt-4">
-        {/* Official Butuan ON Logo Image */}
         <img
-          src="/butuan-on.png"
+          src="/butuan-on-logo-png_seeklogo-367796.webp"
           alt="Butuan ON - A City Ascending!"
-          className="h-14 w-auto object-contain"
+          className="h-20 w-auto object-contain"
         />
 
         {r.code && (
