@@ -3,11 +3,11 @@ import { Seal } from './Common';
 export function Certificate({ r }) {
   const parseDateParts = (dateStr) => {
     if (!dateStr) {
-      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____' };
+      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____', yearFull: '20____' };
     }
     const date = new Date(dateStr + 'T00:00:00');
     if (isNaN(date.getTime())) {
-      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____' };
+      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____', yearFull: '20____' };
     }
     const d = date.getDate();
     const ordinal =
@@ -19,16 +19,22 @@ export function Certificate({ r }) {
         ? 'rd'
         : 'th';
     const month = date.toLocaleDateString('en-US', { month: 'long' });
-    const yearShort = String(date.getFullYear()).slice(-2);
-    return { day: d, ordinal, month, yearShort };
+    const yearFull = String(date.getFullYear());
+    const yearShort = yearFull.slice(-2);
+    return { day: d, ordinal, month, yearShort, yearFull };
   };
 
-  const { day, ordinal, month, yearShort } = parseDateParts(r.record_date);
+  const { day, ordinal, month, yearShort, yearFull } = parseDateParts(r.record_date);
   const docType = (r.type || 'CERTIFICATE OF INDIGENCY').toUpperCase();
 
   const isIndigency = docType.includes('INDIGENCY');
   const isClearance = docType.includes('CLEARANCE');
   const isGoodMoral = docType.includes('GOOD MORAL') || docType.includes('MORAL');
+  const isFirstTimeJobseeker =
+    docType.includes('JOBSEEKER') ||
+    docType.includes('JOB SEEKER') ||
+    docType.includes('FIRST TIME') ||
+    docType.includes('11261');
 
   const Blank = ({
     value,
@@ -52,6 +58,8 @@ export function Certificate({ r }) {
     ? 'CERTIFICATE OF INDIGENCY'
     : isGoodMoral
     ? 'CERTIFICATE OF GOOD MORAL CHARACTER'
+    : isFirstTimeJobseeker
+    ? 'BARANGAY CERTIFICATION'
     : r.type || 'CERTIFICATION OF RESIDENCY';
 
   return (
@@ -74,10 +82,15 @@ export function Certificate({ r }) {
         </header>
 
         {/* Document Title */}
-        <div className="my-9 text-center">
+        <div className={`${isFirstTimeJobseeker ? 'my-7' : 'my-9'} text-center`}>
           <h2 className="font-sans text-2xl font-black uppercase tracking-wider text-black">
             {displayTitle}
           </h2>
+          {isFirstTimeJobseeker && (
+            <p className="mt-1 font-sans text-xs font-bold uppercase tracking-wide text-slate-800">
+              (First Time Jobseekers Assistance Act — R.A. 11261)
+            </p>
+          )}
         </div>
 
         {/* Salutation */}
@@ -86,7 +99,69 @@ export function Certificate({ r }) {
         </p>
 
         {/* ============================================================
-            1. BARANGAY CLEARANCE (Matches official Barangay Mahay Clearance)
+            1. FIRST TIME JOBSEEKER (R.A. 11261)
+           ============================================================ */}
+        {isFirstTimeJobseeker && (
+          <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
+            <p className="indent-12">
+              This is to certify that{' '}
+              <Blank
+                value={r.resident_name}
+                fallback={'\u00A0'.repeat(30)}
+                upper
+              />
+              , <Blank value={r.age} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
+              years of age,{' '}
+              <span>{r.civil_status || 'single/married/widow/live-in'}</span>, a
+              resident of Purok{' '}
+              <Blank value={r.purok} fallback={'\u00A0'.repeat(5)} bold={false} />{' '}
+              Barangay Mahay, Butuan City for{' '}
+              <Blank
+                value={r.years_resided}
+                fallback={'\u00A0'.repeat(12)}
+                bold={false}
+              />{' '}
+              (years/months), is a qualified{' '}
+              <span className="font-bold">FIRST TIME JOBSEEKER</span> availing
+              the benefits of{' '}
+              <span className="font-bold">
+                Republic Act No. 11261
+              </span>
+              , otherwise known as the{' '}
+              <span className="italic">
+                First Time Jobseekers Assistance Act of 2019
+              </span>
+              .
+            </p>
+
+            <p className="indent-12">
+              This certifies further that the holder/bearer was informed of
+              his/her rights, including the duties and responsibilities accorded
+              by R.A. 11261 through the{' '}
+              <span className="font-bold">Oath of Undertaking</span> he/she has
+              signed and executed in the presence of our Barangay Official.
+            </p>
+
+            <p className="indent-12">
+              Signed this{' '}
+              <Blank value={day} fallback={'\u00A0'.repeat(6)} bold={false} />
+              <sup className="text-xs">{ordinal}</sup> day of{' '}
+              <Blank value={month} fallback={'\u00A0'.repeat(18)} bold={false} />,{' '}
+              <span className="font-semibold">{yearFull}</span> in the City of
+              Butuan, Barangay Mahay.
+            </p>
+
+            <p className="indent-12 text-[14px] italic text-slate-800">
+              This certification is valid only for one (1) year from the date of
+              issuance and is issued{' '}
+              <span className="font-bold not-italic">FREE OF CHARGE</span>{' '}
+              pursuant to R.A. 11261.
+            </p>
+          </div>
+        )}
+
+        {/* ============================================================
+            2. BARANGAY CLEARANCE (Official Barangay Mahay Clearance)
            ============================================================ */}
         {isClearance && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
@@ -152,7 +227,7 @@ export function Certificate({ r }) {
         )}
 
         {/* ============================================================
-            2. CERTIFICATE OF INDIGENCY
+            3. CERTIFICATE OF INDIGENCY
            ============================================================ */}
         {isIndigency && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
@@ -209,7 +284,7 @@ export function Certificate({ r }) {
         )}
 
         {/* ============================================================
-            3. CERTIFICATE OF GOOD MORAL CHARACTER
+            4. CERTIFICATE OF GOOD MORAL CHARACTER
            ============================================================ */}
         {isGoodMoral && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
@@ -225,7 +300,8 @@ export function Certificate({ r }) {
               <span>{r.civil_status || 'married/widow/single/live-in'}</span>{' '}
               and a resident of Purok-
               <Blank value={r.purok} fallback={'\u00A0'.repeat(6)} bold={false} />{' '}
-              Barangay Mahay, Butuan City, is personally known to be a person of{' '}
+              Barangay Mahay, Butuan City, is personally known to the
+              undersigned to be a person of{' '}
               <span className="font-bold">GOOD MORAL CHARACTER</span> and good
               standing in the community.
             </p>
@@ -269,9 +345,9 @@ export function Certificate({ r }) {
         )}
 
         {/* ============================================================
-            4. CERTIFICATION OF RESIDENCY (Matches official Barangay Mahay Residency)
+            5. CERTIFICATION OF RESIDENCY (Official Barangay Mahay Residency)
            ============================================================ */}
-        {!isClearance && !isIndigency && !isGoodMoral && (
+        {!isFirstTimeJobseeker && !isClearance && !isIndigency && !isGoodMoral && (
           <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
             <p className="indent-12">
               This is to certify that{' '}
@@ -317,8 +393,24 @@ export function Certificate({ r }) {
         )}
 
         {/* Signatory Block */}
-        <section className="mt-16 flex justify-end pr-6">
-          <div className="w-64 text-center">
+        <section className="mt-14 flex items-end justify-between">
+          {/* Left-side Witnessed By block for First Time Jobseeker (optional official witness) */}
+          {isFirstTimeJobseeker ? (
+            <div className="w-60 text-left">
+              <p className="mb-6 text-xs italic text-slate-700">Witnessed by:</p>
+              <div className="border-b border-black pb-0.5 font-sans text-xs font-bold text-black">
+                {r.witness_name || '\u00A0'}
+              </div>
+              <p className="mt-1 text-xs font-medium text-slate-800">
+                Barangay Secretary / Authorized Official
+              </p>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {/* Punong Barangay Signature */}
+          <div className="w-64 pr-6 text-center">
             <p className="font-sans text-[15px] font-bold tracking-wide text-black">
               <span
                 style={{
