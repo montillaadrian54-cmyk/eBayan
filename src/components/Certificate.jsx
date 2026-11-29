@@ -1,118 +1,205 @@
 import { Seal } from './Common';
 
 export function Certificate({ r }) {
-  // Format YYYY-MM-DD into a formal date (e.g., "November 22, 2026")
-  const formattedDate = r.record_date
-    ? new Date(r.record_date + 'T00:00:00').toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : '';
+  // Parse record_date (YYYY-MM-DD) into Day (with ordinal suffix), Month, and 2-digit Year
+  const parseDateParts = (dateStr) => {
+    if (!dateStr) return { day: '____', ordinal: 'th', month: '____________', yearShort: '____' };
+    const date = new Date(dateStr + 'T00:00:00');
+    if (isNaN(date.getTime())) {
+      return { day: '____', ordinal: 'th', month: '____________', yearShort: '____' };
+    }
+    const d = date.getDate();
+    const ordinal =
+      d % 10 === 1 && d !== 11
+        ? 'st'
+        : d % 10 === 2 && d !== 12
+        ? 'nd'
+        : d % 10 === 3 && d !== 13
+        ? 'rd'
+        : 'th';
+    const month = date.toLocaleDateString('en-US', { month: 'long' });
+    const yearShort = String(date.getFullYear()).slice(-2);
+    return { day: d, ordinal, month, yearShort };
+  };
+
+  const { day, ordinal, month, yearShort } = parseDateParts(r.record_date);
+  const isIndigency = (r.type || '').toUpperCase().includes('INDIGENCY');
 
   return (
-    <div className="print-area mx-auto w-full max-w-[8.5in] bg-white px-8 py-6 text-slate-900 print:m-0 print:max-w-none print:px-10 print:py-4">
-      {/* Official Letterhead Header */}
-      <header className="flex flex-col items-center text-center">
-        <Seal size={72} />
-        <p className="mt-3 text-xs font-medium uppercase tracking-widest text-slate-600">
-          Republic of the Philippines
-        </p>
-        <p className="text-xs font-medium text-slate-600">City of Butuan</p>
-        <h1 className="mt-1 text-lg font-extrabold uppercase tracking-wider text-slate-900">
-          BARANGAY MAHAY
-        </h1>
-        <p className="text-xs font-semibold uppercase tracking-widest text-teal-900">
-          Office of the Punong Barangay
-        </p>
+    <div className="print-area mx-auto flex min-h-[10.5in] w-full max-w-[8.5in] flex-col justify-between bg-white px-12 py-10 font-serif text-black print:m-0 print:min-h-[10in] print:max-w-none print:px-10 print:py-6">
+      <div>
+        {/* Dual-Seal Official Header */}
+        <header className="flex items-center justify-between gap-4">
+          {/* Left Seal: Barangay Mahay */}
+          <div className="flex w-24 justify-center">
+            {r.barangay_seal ? (
+              <img
+                src={r.barangay_seal}
+                alt="Barangay Mahay Official Seal"
+                className="h-20 w-20 object-contain"
+              />
+            ) : (
+              <Seal size={80} />
+            )}
+          </div>
 
-        {/* Clean double-line letterhead rule (renders reliably in print) */}
-        <div className="mt-4 w-full border-b-2 border-teal-900" />
-        <div className="mt-0.5 w-full border-b border-amber-600" />
-      </header>
+          {/* Center Letterhead Text */}
+          <div className="flex-1 text-center leading-snug">
+            <p className="text-sm font-medium text-slate-900">
+              Republic of the Philippines
+            </p>
+            <h1 className="text-base font-extrabold uppercase tracking-wide text-black">
+              OFFICE OF THE PUNONG BARANGAY
+            </h1>
+            <p className="text-sm font-medium text-slate-900">
+              Barangay Mahay, Butuan City
+            </p>
+          </div>
 
-      {/* Document Title */}
-      <div className="my-10 text-center">
-        <h2 className="text-2xl font-extrabold uppercase tracking-[0.18em] text-slate-900 underline decoration-teal-800 decoration-2 underline-offset-8">
-          {r.type}
-        </h2>
-      </div>
+          {/* Right Seal: City of Butuan */}
+          <div className="flex w-24 justify-center">
+            {r.city_seal ? (
+              <img
+                src={r.city_seal}
+                alt="City of Butuan Official Seal"
+                className="h-20 w-20 object-contain"
+              />
+            ) : (
+              <div className="flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-teal-800 p-1 text-center text-[9px] font-bold uppercase leading-tight text-teal-900">
+                <span>City of</span>
+                <span>Butuan</span>
+                <span className="mt-0.5 text-[7px] font-normal">Official Seal</span>
+              </div>
+            )}
+          </div>
+        </header>
 
-      {/* Body Content */}
-      <main className="space-y-6 text-justify text-[15px] leading-8 text-slate-800">
-        <p className="font-bold uppercase tracking-wide text-slate-900">
+        {/* Horizontal Divider Rule */}
+        <div className="mt-4 w-full border-b-2 border-slate-800" />
+
+        {/* Document Title */}
+        <div className="my-10 text-center">
+          <h2 className="font-sans text-2xl font-black uppercase tracking-wider text-black">
+            {r.type || 'CERTIFICATE OF INDIGENCY'}
+          </h2>
+        </div>
+
+        {/* Salutation */}
+        <p className="mb-6 text-left text-[15px] font-semibold uppercase tracking-wide text-black">
           TO WHOM IT MAY CONCERN:
         </p>
 
-        <p className="indent-12">
-          This is to certify that{' '}
-          <span className="font-bold uppercase text-slate-950 underline decoration-slate-500 underline-offset-4">
-            {r.resident_name}
-          </span>
-          , of legal age, is a bona fide resident of Barangay Mahay, Butuan
-          City, and is personally known to be of good moral character and a
-          law-abiding citizen in this community.
-        </p>
-
-        <p className="indent-12">
-          This certification is hereby issued upon the request of the
-          above-named person for{' '}
-          <span className="font-bold text-slate-950">
-            {r.purpose || 'whatever legal purpose it may serve'}
-          </span>
-          .
-        </p>
-
-        <p className="indent-12">
-          Issued this{' '}
-          <span className="font-semibold text-slate-950">
-            {formattedDate || r.record_date}
-          </span>{' '}
-          at the Office of the Punong Barangay, Barangay Mahay, Butuan City,
-          Philippines.
-        </p>
-      </main>
-
-      {/* Signatory Block */}
-      <section className="mt-16 flex justify-end">
-        <div className="w-64 text-center">
-          <p className="text-sm font-extrabold uppercase tracking-wide text-slate-950">
-            HON. MARILYN C. BURDEOS
+        {/* Body Paragraphs Matching Exact Barangay Mahay Wording */}
+        <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
+          <p className="indent-12">
+            This is to certify that{' '}
+            <span className="inline-block min-w-[230px] border-b border-black px-2 text-center font-bold uppercase">
+              {r.resident_name || ''}
+            </span>
+            ,{' '}
+            <span className="inline-block min-w-[40px] border-b border-black px-1 text-center font-semibold">
+              {r.age || ''}
+            </span>{' '}
+            years of age,{' '}
+            <span className="font-normal">
+              {r.civil_status || 'married/widow/single/live-in'}
+            </span>{' '}
+            and a resident of Purok-
+            <span className="inline-block min-w-[36px] border-b border-black px-1 text-center font-semibold">
+              {r.purok || ''}
+            </span>{' '}
+            Barangay Mahay, Butuan City.
           </p>
-          <div className="mt-1 border-t border-slate-800 pt-1 text-xs font-semibold uppercase tracking-wider text-slate-700">
-            Punong Barangay
-          </div>
-        </div>
-      </section>
 
-      {/* Footer / Document Control & Verification Details */}
-      <footer className="mt-20 border-t border-slate-300 pt-4 text-xs text-slate-600">
-        <div className="flex items-end justify-between">
-          <div className="space-y-1">
-            <p>
-              <span className="font-semibold text-slate-800">Control No.:</span>{' '}
-              {r.code}
+          {isIndigency ? (
+            <p className="indent-12">
+              This certifies further that{' '}
+              <span className="inline-block min-w-[240px] border-b border-black px-2 text-center font-bold uppercase">
+                {r.resident_name || ''}
+              </span>{' '}
+              belongs to indigent family in the community and very qualified to
+              avail any government services/assistance.
             </p>
-            {r.purok_clearance && (
-              <p>
-                <span className="font-semibold text-slate-800">
-                  Purok Clearance No.:
-                </span>{' '}
-                {r.purok_clearance}
-              </p>
-            )}
-            {r.or_number && (
-              <p>
-                <span className="font-semibold text-slate-800">O.R. No.:</span>{' '}
-                {r.or_number}
-              </p>
-            )}
-          </div>
+          ) : (
+            <p className="indent-12">
+              This certifies further that{' '}
+              <span className="inline-block min-w-[240px] border-b border-black px-2 text-center font-bold uppercase">
+                {r.resident_name || ''}
+              </span>{' '}
+              is known to be of good moral character and a law-abiding citizen
+              with no derogatory record on file in this barangay.
+            </p>
+          )}
 
-          <p className="italic text-slate-500">
-            Not valid without the official dry seal of Barangay Mahay.
+          <p className="indent-12">
+            This certification is being issued upon the request of interested
+            party for{' '}
+            {r.purpose ? (
+              <span className="border-b border-black px-1 font-bold">
+                {r.purpose}
+              </span>
+            ) : (
+              <span>whatever legal purpose/s it may serve best.</span>
+            )}
+          </p>
+
+          <p className="indent-12">
+            Done this{' '}
+            <span className="inline-block min-w-[44px] border-b border-black px-1 text-center font-semibold">
+              {day}
+            </span>
+            <sup className="text-xs">{ordinal}</sup> day of{' '}
+            <span className="inline-block min-w-[130px] border-b border-black px-2 text-center font-semibold">
+              {month}
+            </span>
+            , 20
+            <span className="inline-block min-w-[32px] border-b border-black px-1 text-center font-semibold">
+              {yearShort}
+            </span>{' '}
+            at Barangay Mahay, Butuan City.
           </p>
         </div>
+
+        {/* Signatory Block */}
+        <section className="mt-16 flex justify-end pr-6">
+          <div className="w-64 text-center">
+            <p className="font-sans text-[15px] font-extrabold uppercase tracking-wide text-black">
+              MARILYN C. BURDEOS
+            </p>
+            <p className="text-sm font-medium text-slate-900">Punong Barangay</p>
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom Branding & Control Footer */}
+      <footer className="mt-12 flex items-end justify-between pt-4">
+        {/* Bottom-Left: BUTUAN ON Logo/Wordmark */}
+        <div className="select-none">
+          {r.butuan_on_logo ? (
+            <img
+              src={r.butuan_on_logo}
+              alt="Butuan ON - A City Ascending!"
+              className="h-10 object-contain"
+            />
+          ) : (
+            <div className="font-sans leading-none">
+              <div className="flex items-center gap-0.5 text-2xl font-black italic tracking-tight">
+                <span className="text-sky-700">BUTUAN</span>
+                <span className="text-lime-600">ON</span>
+              </div>
+              <p className="text-[10px] font-bold italic tracking-wider text-sky-800">
+                A City Ascending!
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom-Right: Discrete System Control No. */}
+        {r.code && (
+          <p className="font-sans text-[11px] text-slate-500">
+            Control No.: <span className="font-semibold text-slate-700">{r.code}</span>
+          </p>
+        )}
       </footer>
     </div>
   );
