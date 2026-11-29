@@ -59,6 +59,9 @@ const normalizeRow = (name, row) => {
   return row
 }
 
+const normalizeResidentName = (name) =>
+  String(name || '').trim().toLowerCase()
+
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [page, setPage] = useState('dashboard')
@@ -225,12 +228,53 @@ export default function App() {
     } else if (name === 'transactions') {
       payload = { transaction_code: fieldPayload.code, type: fieldPayload.type, date: fieldPayload.record_date, amount: fieldPayload.amount, payor_payee: fieldPayload.resident_name || '', related_resident_name: fieldPayload.resident_name || '', description: '' }
     } else if (name === 'certificates') {
+      const residentName = String(fieldPayload.resident_name || '').trim()
+      const residents = data.residents || []
+      const residentMatches = residents.filter((resident) =>
+        normalizeResidentName(
+          resident.full_name ||
+            [resident.first_name, resident.middle_name, resident.last_name]
+              .filter(Boolean)
+              .join(' ')
+        ) === normalizeResidentName(residentName)
+      )
+      const resident =
+        residents.find(
+          (item) => String(item.id) === String(f.related_resident_id)
+        ) || (residentMatches.length === 1 ? residentMatches[0] : null)
+
+      if (!resident) {
+        return residentMatches.length > 1
+          ? 'More than one resident has this name. Select the correct resident from the suggestions.'
+          : 'Resident not found. Select a resident from the Residents list before saving.'
+      }
+
+      const { data: currentResident, error: residentError } = await supabase
+        .from('residents')
+        .select('id, full_name, first_name, middle_name, last_name')
+        .eq('id', resident.id)
+        .maybeSingle()
+
+      if (residentError) return residentError.message
+      if (!currentResident) {
+        return 'Resident not found in the Residents table. Refresh the list and try again.'
+      }
+
       payload = {
         certificate_code: fieldPayload.code,
         control_number: fieldPayload.code,
         type: fieldPayload.type,
         issue_date: fieldPayload.record_date,
-        related_resident_name: fieldPayload.resident_name,
+        related_resident_id: currentResident.id,
+        related_resident_name:
+          currentResident.full_name ||
+          [
+            currentResident.first_name,
+            currentResident.middle_name,
+            currentResident.last_name,
+          ]
+            .filter(Boolean)
+            .join(' '),
         purpose: fieldPayload.purpose || '',
         status: 'Pending',
       }
@@ -427,6 +471,7 @@ export default function App() {
               key={page}
               name={page}
               rows={data[page]}
+              residents={data.residents}
               saveRow={saveRow}
               toggleArchive={toggleArchive}
             />
