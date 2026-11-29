@@ -72,7 +72,7 @@ export function Certificate({ r }) {
           TO WHOM IT MAY CONCERN:
         </p>
 
-        {/* Body Paragraphs with Baseline-Aligned Underlines */}
+        {/* Body Paragraphs */}
         <div className="space-y-6 text-justify text-[15px] leading-8 text-black">
           <p className="indent-12">
             This is to certify that{' '}
@@ -141,8 +141,17 @@ export function Certificate({ r }) {
         {/* Signatory Block */}
         <section className="mt-16 flex justify-end pr-6">
           <div className="w-64 text-center">
-            <p className="font-sans text-[15px] font-bold tracking-wide text-black underline decoration-black decoration-1 underline-offset-4">
-              Marilyn C. Burdeos
+            <p className="font-sans text-[15px] font-bold tracking-wide text-black">
+              <span
+                style={{
+                  textTransform: 'none',
+                  borderBottom: '1.5px solid #000000',
+                  paddingBottom: '2px',
+                  display: 'inline-block',
+                }}
+              >
+                Marilyn C. Burdeos
+              </span>
             </p>
             <p className="mt-1 text-sm font-medium text-slate-900">
               Punong Barangay
