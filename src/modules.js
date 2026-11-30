@@ -61,7 +61,7 @@ export const MODULES = {
         true,
         ['Collection', 'Official Receipt', 'Disbursement'],
       ],
-      ['resident_name', 'Resident', 'text'],
+      ['resident_name', 'Resident', 'text', true],
       ['amount', 'Amount (₱)', 'number', true],
       ['record_date', 'Date', 'date', true],
     ],

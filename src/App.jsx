@@ -175,37 +175,52 @@ export default function App() {
   }, [session, load])
 
   // Save or update records
-  const saveRow = async (name, f) => {
+    const saveRow = async (name, f) => {
     const fieldPayload = Object.fromEntries(
-      MODULES[name].fields.map(([k, , t]) => [
-        k,
-        f[k] === '' || f[k] == null
+      MODULES[name].fields.map(([key, , type]) => [
+        key,
+        f[key] === '' || f[key] == null
           ? null
-          : t === 'number'
-            ? Number(f[k])
-            : f[k],
+          : type === 'number'
+            ? Number(f[key])
+            : f[key],
       ])
     )
 
+    const residentRows = data.residents || []
+    const getResidentDisplayName = (resident) =>
+      resident.full_name ||
+      [resident.first_name, resident.middle_name, resident.last_name]
+        .filter(Boolean)
+        .join(' ')
+
+    const findResident = (value, selectedId) => {
+      const normalizedName = normalizeResidentName(value)
+      const matches = residentRows.filter(
+        (resident) =>
+          normalizeResidentName(getResidentDisplayName(resident)) ===
+          normalizedName
+      )
+      const selected = residentRows.find(
+        (resident) =>
+          String(resident.id) === String(selectedId) &&
+          normalizeResidentName(getResidentDisplayName(resident)) ===
+            normalizedName
+      )
+
+      return {
+        resident: selected || (matches.length === 1 ? matches[0] : null),
+        matches,
+      }
+    }
+
     let payload
+
     if (name === 'residents') {
-      const firstName = String(
-        fieldPayload.first_name || ''
-      ).trim()
-
-      const middleName = String(
-        fieldPayload.middle_name || ''
-      ).trim()
-
-      const lastName = String(
-        fieldPayload.last_name || ''
-      ).trim()
-
-      const fullName = [
-        firstName,
-        middleName,
-        lastName,
-      ]
+      const firstName = String(fieldPayload.first_name || '').trim()
+      const middleName = String(fieldPayload.middle_name || '').trim()
+      const lastName = String(fieldPayload.last_name || '').trim()
+      const fullName = [firstName, middleName, lastName]
         .filter(Boolean)
         .join(' ')
 
@@ -222,32 +237,43 @@ export default function App() {
         address: '',
         contact_number: fieldPayload.contact_number || '',
         occupation: fieldPayload.occupation || '',
-        voter_status:
-          fieldPayload.voter_status || 'Not registered',
+        voter_status: fieldPayload.voter_status || 'Not registered',
         household_number: '',
         status: 'Active',
         notes: '',
       }
     } else if (name === 'transactions') {
-      payload = { transaction_code: fieldPayload.code, type: fieldPayload.type, date: fieldPayload.record_date, amount: fieldPayload.amount, payor_payee: fieldPayload.resident_name || '', related_resident_name: fieldPayload.resident_name || '', description: '' }
-    } else if (name === 'certificates') {
-      const residentName = String(fieldPayload.resident_name || '').trim()
-      const residents = data.residents || []
-      const residentMatches = residents.filter((resident) =>
-        normalizeResidentName(
-          resident.full_name ||
-            [resident.first_name, resident.middle_name, resident.last_name]
-              .filter(Boolean)
-              .join(' ')
-        ) === normalizeResidentName(residentName)
+      const { resident, matches } = findResident(
+        fieldPayload.resident_name,
+        f.related_resident_id
       )
-      const resident =
-        residents.find(
-          (item) => String(item.id) === String(f.related_resident_id)
-        ) || (residentMatches.length === 1 ? residentMatches[0] : null)
 
       if (!resident) {
-        return residentMatches.length > 1
+        return matches.length > 1
+          ? 'More than one resident has this name. Select the correct resident from the suggestions.'
+          : 'Resident not found. Select a registered resident from the suggestions before saving.'
+      }
+
+      const residentName = getResidentDisplayName(resident)
+
+      payload = {
+        transaction_code: fieldPayload.code,
+        type: fieldPayload.type,
+        date: fieldPayload.record_date,
+        amount: fieldPayload.amount,
+        payor_payee: residentName,
+        related_resident_id: resident.id,
+        related_resident_name: residentName,
+        description: '',
+      }
+    } else if (name === 'certificates') {
+      const { resident, matches } = findResident(
+        fieldPayload.resident_name,
+        f.related_resident_id
+      )
+
+      if (!resident) {
+        return matches.length > 1
           ? 'More than one resident has this name. Select the correct resident from the suggestions.'
           : 'Resident not found. Select a resident from the Residents list before saving.'
       }
@@ -269,29 +295,58 @@ export default function App() {
         type: fieldPayload.type,
         issue_date: fieldPayload.record_date,
         related_resident_id: currentResident.id,
-        related_resident_name:
-          currentResident.full_name ||
-          [
-            currentResident.first_name,
-            currentResident.middle_name,
-            currentResident.last_name,
-          ]
-            .filter(Boolean)
-            .join(' '),
+        related_resident_name: getResidentDisplayName(currentResident),
         purpose: fieldPayload.purpose || '',
         status: 'Pending',
       }
     } else if (name === 'complaints') {
-      payload = { complaint_code: fieldPayload.code, type: fieldPayload.nature, incident_date: fieldPayload.record_date, complainant_name: fieldPayload.complainant, respondent_name: fieldPayload.respondent || '', description: fieldPayload.nature, action_taken: '', status: fieldPayload.status }
-    } else {
+      let complainantResident = null
+
+      if (f.related_resident_id) {
+        complainantResident = residentRows.find(
+          (resident) =>
+            String(resident.id) === String(f.related_resident_id) &&
+            normalizeResidentName(getResidentDisplayName(resident)) ===
+              normalizeResidentName(fieldPayload.complainant)
+        )
+
+        if (!complainantResident) {
+          return 'The selected complainant is no longer in the Residents list. Select them again or enter a name manually.'
+        }
+      }
+
+      payload = {
+        complaint_code: fieldPayload.code,
+        type: fieldPayload.nature,
+        incident_date: fieldPayload.record_date,
+        complainant_name: fieldPayload.complainant,
+        respondent_name: fieldPayload.respondent || '',
+        related_resident_id: complainantResident?.id || '',
+        description: fieldPayload.nature,
+        action_taken: '',
+        status: fieldPayload.status,
+      }
+    } else if (name === 'permits') {
+      const { resident, matches } = findResident(
+        fieldPayload.applicant,
+        f.related_resident_id
+      )
+
+      if (!resident) {
+        return matches.length > 1
+          ? 'More than one resident has this name. Select the correct resident from the suggestions.'
+          : 'Applicant not found. Select a registered resident from the suggestions before saving.'
+      }
+
       payload = {
         permit_code: fieldPayload.code,
         type: fieldPayload.type,
-        application_date:
-          fieldPayload.application_date || '',
+        application_date: fieldPayload.application_date || '',
         expiry_date: fieldPayload.expiry || '',
-        applicant_name: fieldPayload.applicant,
-        business_or_project_name: fieldPayload.business_or_project_name || '',
+        related_resident_id: resident.id,
+        applicant_name: getResidentDisplayName(resident),
+        business_or_project_name:
+          fieldPayload.business_or_project_name || '',
         location_purok: fieldPayload.location_purok || '',
         remarks: '',
         status: fieldPayload.status,
@@ -308,7 +363,12 @@ export default function App() {
       ? await supabase.from(name).update(payload).eq('id', f.id)
       : await supabase.from(name).insert(payload)
 
-    if (error) return error.code === '23505' ? 'A record with this code already exists.' : error.message
+    if (error) {
+      return error.code === '23505'
+        ? 'A record with this code already exists.'
+        : error.message
+    }
+
     load()
   }
 

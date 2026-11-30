@@ -3,40 +3,29 @@ import { MODULES } from '../modules'
 import { inp, pri, gh } from '../ui'
 import { Modal } from './Common'
 
-/**
- * Builds a resident's display name from `full_name` or individual name parts.
- *
- * @param {Object} resident - Resident record object
- * @returns {string} Full formatted name
- */
 const getResidentName = (resident) =>
   resident.full_name ||
   [resident.first_name, resident.middle_name, resident.last_name]
     .filter(Boolean)
     .join(' ')
 
-/**
- * Normalizes a name string for case-insensitive and whitespace-trimmed comparisons.
- *
- * @param {string} name - Raw name string
- * @returns {string} Lowercase, trimmed name
- */
 const normalizeName = (name) => String(name || '').trim().toLowerCase()
 
-/**
- * Dynamic Create / Update Modal Form Component
- * Generates form inputs dynamically based on module definitions in `MODULES`.
- * Includes field validation, duplicate code checking, and a resident autocomplete
- * lookup specifically for the `certificates` module.
- *
- * @param {Object}   props
- * @param {string}   props.name           - Active module key (e.g., 'residents', 'certificates')
- * @param {Object}   props.row            - Initial record values (empty template for new, populated for edit)
- * @param {Array}    props.rows           - Existing module records used to check for duplicate primary codes
- * @param {Array}    [props.residents=[]] - Master list of residents for certificate autocomplete lookup
- * @param {Function} props.onClose        - Callback to close the modal
- * @param {Function} props.onSave         - Async handler to persist the record => Promise<string | null>
- */
+const getTodayDateString = () => {
+  const today = new Date()
+  const month = String(today.getMonth() + 1).padStart(2, '0')
+  const day = String(today.getDate()).padStart(2, '0')
+
+  return `${today.getFullYear()}-${month}-${day}`
+}
+
+const isResidentAutocompleteField = (name, key) =>
+  (name === 'certificates' && key === 'resident_name') ||
+  (name === 'transactions' && key === 'resident_name') ||
+  (name === 'permits' && key === 'applicant') ||
+  (name === 'complaints' &&
+    (key === 'complainant' || key === 'respondent'))
+
 export function Form({
   name,
   row,
@@ -45,22 +34,16 @@ export function Form({
   onClose,
   onSave,
 }) {
-  // Retrieve field definitions for the current module
   const { fields } = MODULES[name]
 
   const [f, setF] = useState(row)
   const [err, setErr] = useState('')
-  const [residentSearchOpen, setResidentSearchOpen] = useState(false)
+  const [residentSearchKey, setResidentSearchKey] = useState('')
 
-  /**
-   * Validates inputs, checks for duplicate codes, resolves resident links
-   * (for certificates), and submits the normalized payload.
-   */
   const save = async (event) => {
     event.preventDefault()
+    setErr('')
 
-    // 1. Required Field Validation
-    // Tuple index [0] = field key, [1] = label, [3] = required boolean
     const missingField = fields.find(
       (field) => field[3] && !String(f[field[0]] ?? '').trim()
     )
@@ -70,8 +53,34 @@ export function Form({
       return
     }
 
-    // 2. Duplicate Primary Code Check
-    // Assumes the first field in the module definition (fields[0]) is the unique identifier/code
+    const contactNumber = String(f.contact_number ?? '').trim()
+
+    if (
+      name === 'residents' &&
+      contactNumber &&
+      !/^(?:09\d{9}|\+639\d{9})$/.test(contactNumber)
+    ) {
+      setErr(
+        'Contact no. must be 09 followed by 9 digits, or +639 followed by 9 digits.'
+      )
+      return
+    }
+
+    if (name === 'residents' && f.birth_date > getTodayDateString()) {
+      setErr('Birth date cannot be in the future.')
+      return
+    }
+
+    if (
+      name === 'permits' &&
+      f.application_date &&
+      f.expiry &&
+      f.application_date > f.expiry
+    ) {
+      setErr('Application date cannot be after the expiry date.')
+      return
+    }
+
     const key = fields[0][0]
     const value = String(f[key] ?? '').trim()
 
@@ -93,19 +102,27 @@ export function Form({
 
     let form = { ...f, [key]: value }
 
-    // 3. Certificate-Specific Resident Verification
-    // Ensures the certificate is linked to a valid, unambiguous resident record
-    if (name === 'certificates') {
-      const typedName = normalizeName(f.resident_name)
+    if (name === 'residents') {
+      form.contact_number = contactNumber
+    }
+
+    const linkedResidentField =
+      name === 'transactions' || name === 'certificates'
+        ? 'resident_name'
+        : name === 'permits'
+          ? 'applicant'
+          : null
+
+    if (linkedResidentField) {
+      const typedName = normalizeName(f[linkedResidentField])
       const matchingResidents = residents.filter(
         (resident) => normalizeName(getResidentName(resident)) === typedName
       )
       const selectedResident = residents.find(
         (resident) =>
-          String(resident.id) === String(f.related_resident_id)
+          String(resident.id) === String(f.related_resident_id) &&
+          normalizeName(getResidentName(resident)) === typedName
       )
-
-      // Prefer explicitly selected ID from dropdown; fallback to exact unique name match
       const resident =
         selectedResident ||
         (matchingResidents.length === 1 ? matchingResidents[0] : null)
@@ -114,20 +131,18 @@ export function Form({
         setErr(
           matchingResidents.length > 1
             ? 'More than one resident has this name. Select the correct resident from the suggestions.'
-            : 'Resident not found. Select a resident from the Residents list before saving.'
+            : 'Resident not found. Select a resident from the suggestions before saving.'
         )
         return
       }
 
-      // Attach canonical resident ID and standardized full name
       form = {
         ...form,
         related_resident_id: resident.id,
-        resident_name: getResidentName(resident),
+        [linkedResidentField]: getResidentName(resident),
       }
     }
 
-    // 4. Persist Record & Display Backend Error if Any
     const error = await onSave(form)
     if (error) setErr(error)
   }
@@ -137,118 +152,160 @@ export function Form({
       title={(f.id ? 'Update' : 'Add') + ' record'}
       onClose={onClose}
     >
-      <form onSubmit={save} className="space-y-3">
-        {/* Responsive 2-column field grid */}
+      <form onSubmit={save} noValidate className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          {fields.map(([key, label, type, required, options]) => (
-            <label key={key} className="block text-sm">
-              {label}
-              {required && <span className="text-red-500"> *</span>}
+          {fields.map(([key, label, type, required, options]) => {
+            const isResidentField = isResidentAutocompleteField(name, key)
 
-              {/* CASE A: Certificate Resident Autocomplete Combobox */}
-              {name === 'certificates' && key === 'resident_name' ? (
-                <div className="relative">
+            return (
+              <label key={key} className="block text-sm">
+                {label}
+                {required && <span className="text-red-500"> *</span>}
+
+                {isResidentField ? (
+                  <div className="relative">
+                    <input
+                      className={inp}
+                      type="text"
+                      autoComplete="off"
+                      value={f[key] ?? ''}
+                      aria-autocomplete="list"
+                      aria-expanded={residentSearchKey === key}
+                      onFocus={() => setResidentSearchKey(key)}
+                      onChange={(event) => {
+                        const next = {
+                          ...f,
+                          [key]: event.target.value,
+                        }
+
+                        if (
+                          (name === 'transactions' &&
+                            key === 'resident_name') ||
+                          (name === 'certificates' &&
+                            key === 'resident_name') ||
+                          (name === 'permits' && key === 'applicant') ||
+                          (name === 'complaints' && key === 'complainant')
+                        ) {
+                          next.related_resident_id = ''
+                        }
+
+                        setF(next)
+                        setResidentSearchKey(key)
+                      }}
+                    />
+
+                    {residentSearchKey === key &&
+                      String(f[key] ?? '').trim() && (
+                        <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                          {residents
+                            .filter((resident) =>
+                              normalizeName(
+                                getResidentName(resident)
+                              ).includes(normalizeName(f[key]))
+                            )
+                            .slice(0, 8)
+                            .map((resident) => (
+                              <li key={resident.id}>
+                                <button
+                                  type="button"
+                                  className="w-full px-3 py-2 text-left hover:bg-teal-50"
+                                  onClick={() => {
+                                    const next = {
+                                      ...f,
+                                      [key]: getResidentName(resident),
+                                    }
+
+                                    if (
+                                      name !== 'complaints' ||
+                                      key === 'complainant'
+                                    ) {
+                                      next.related_resident_id = resident.id
+                                    }
+
+                                    setF(next)
+                                    setResidentSearchKey('')
+                                    setErr('')
+                                  }}
+                                >
+                                  <span className="block font-medium">
+                                    {getResidentName(resident)}
+                                  </span>
+                                  <span className="block text-xs text-slate-500">
+                                    {resident.purok || 'Purok not set'}
+                                    {resident.archived ? ' · Archived' : ''}
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+
+                          {!residents.some((resident) =>
+                            normalizeName(
+                              getResidentName(resident)
+                            ).includes(normalizeName(f[key]))
+                          ) && (
+                            <li className="px-3 py-2 text-sm text-slate-500">
+                              No matching residents.
+                            </li>
+                          )}
+                        </ul>
+                      )}
+                  </div>
+                ) : type === 'select' ? (
+                  <select
+                    className={inp}
+                    value={f[key] ?? ''}
+                    onChange={(event) =>
+                      setF({ ...f, [key]: event.target.value })
+                    }
+                  >
+                    <option value="">Select…</option>
+                    {options.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </select>
+                ) : (
                   <input
                     className={inp}
-                    type="text"
-                    autoComplete="off"
+                    type={
+                      name === 'residents' && key === 'contact_number'
+                        ? 'tel'
+                        : type
+                    }
+                    inputMode={
+                      name === 'residents' && key === 'contact_number'
+                        ? 'tel'
+                        : undefined
+                    }
+                    placeholder={
+                      name === 'residents' && key === 'contact_number'
+                        ? '09XXXXXXXXX or +639XXXXXXXXX'
+                        : undefined
+                    }
                     value={f[key] ?? ''}
-                    aria-autocomplete="list"
-                    aria-expanded={residentSearchOpen}
-                    onFocus={() => setResidentSearchOpen(true)}
-                    onChange={(event) => {
-                      // Clear related_resident_id whenever the user manually edits the name
-                      setF({
-                        ...f,
-                        resident_name: event.target.value,
-                        related_resident_id: '',
-                      })
-                      setResidentSearchOpen(true)
-                    }}
+                    max={
+                      name === 'residents' && key === 'birth_date'
+                        ? getTodayDateString()
+                        : name === 'permits' && key === 'application_date'
+                          ? f.expiry || undefined
+                          : undefined
+                    }
+                    min={
+                      name === 'permits' && key === 'expiry'
+                        ? f.application_date || undefined
+                        : undefined
+                    }
+                    onChange={(event) =>
+                      setF({ ...f, [key]: event.target.value })
+                    }
                   />
-
-                  {/* Filtered Resident Suggestions Dropdown (Max 8 results) */}
-                  {residentSearchOpen && String(f[key] ?? '').trim() && (
-                    <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                      {residents
-                        .filter((resident) =>
-                          normalizeName(getResidentName(resident)).includes(
-                            normalizeName(f[key])
-                          )
-                        )
-                        .slice(0, 8)
-                        .map((resident) => (
-                          <li key={resident.id}>
-                            <button
-                              type="button"
-                              className="w-full px-3 py-2 text-left hover:bg-teal-50"
-                              onClick={() => {
-                                setF({
-                                  ...f,
-                                  resident_name: getResidentName(resident),
-                                  related_resident_id: resident.id,
-                                })
-                                setResidentSearchOpen(false)
-                                setErr('')
-                              }}
-                            >
-                              <span className="block font-medium">
-                                {getResidentName(resident)}
-                              </span>
-                              <span className="block text-xs text-slate-500">
-                                {resident.purok || 'Purok not set'}
-                                {resident.archived ? ' · Archived' : ''}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-
-                      {/* Empty Search State */}
-                      {!residents.some((resident) =>
-                        normalizeName(getResidentName(resident)).includes(
-                          normalizeName(f[key])
-                        )
-                      ) && (
-                        <li className="px-3 py-2 text-sm text-slate-500">
-                          No matching residents.
-                        </li>
-                      )}
-                    </ul>
-                  )}
-                </div>
-              ) : type === 'select' ? (
-                /* CASE B: Standard Dropdown Select */
-                <select
-                  className={inp}
-                  value={f[key] ?? ''}
-                  onChange={(event) =>
-                    setF({ ...f, [key]: event.target.value })
-                  }
-                >
-                  <option value="">Select…</option>
-                  {options.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
-              ) : (
-                /* CASE C: Standard Text, Number, or Date Input */
-                <input
-                  className={inp}
-                  type={type}
-                  value={f[key] ?? ''}
-                  onChange={(event) =>
-                    setF({ ...f, [key]: event.target.value })
-                  }
-                />
-              )}
-            </label>
-          ))}
+                )}
+              </label>
+            )
+          })}
         </div>
 
-        {/* Validation / Submission Error Banner */}
         {err && <p className="text-sm text-red-600">{err}</p>}
 
-        {/* Form Action Buttons */}
         <div className="flex justify-end gap-2">
           <button type="button" className={gh} onClick={onClose}>
             Cancel
